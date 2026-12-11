@@ -38,6 +38,7 @@ public final class CitizenRelationshipManager
     private final Map<Long, Conversation> conversations = new HashMap<>();
     private final Map<Long, Conversation> dates = new HashMap<>();
     private final Map<Long, Conversation> familyActivities = new HashMap<>();
+    private long lastCommunityGatheringEvent;
     private final Runnable dirtyCallback;
 
     public CitizenRelationshipManager(final Runnable dirtyCallback)
@@ -145,6 +146,18 @@ public final class CitizenRelationshipManager
     public boolean hasConversation(final int firstId, final int secondId)
     {
         return conversations.containsKey(key(firstId, secondId));
+    }
+
+    /** Allows at most one colony-wide gathering entry every 24,000 ticks. */
+    public boolean tryMarkCommunityGathering(final long worldTime)
+    {
+        if (worldTime - lastCommunityGatheringEvent < 24000L)
+        {
+            return false;
+        }
+        lastCommunityGatheringEvent = worldTime;
+        dirtyCallback.run();
+        return true;
     }
 
     /** Starts a short shared family activity for related citizens or partners. */
@@ -357,6 +370,7 @@ public final class CitizenRelationshipManager
     public void read(@NotNull final CompoundTag tag)
     {
         relationships.clear();
+        lastCommunityGatheringEvent = Math.max(0L, tag.getLong("LastCommunityGatheringEvent"));
         conversations.clear();
         dates.clear();
         familyActivities.clear();
@@ -391,6 +405,7 @@ public final class CitizenRelationshipManager
 
     public void write(@NotNull final CompoundTag tag)
     {
+        tag.putLong("LastCommunityGatheringEvent", lastCommunityGatheringEvent);
         final ListTag list = new ListTag();
         for (final Map.Entry<Long, Relationship> entry : relationships.entrySet())
         {
