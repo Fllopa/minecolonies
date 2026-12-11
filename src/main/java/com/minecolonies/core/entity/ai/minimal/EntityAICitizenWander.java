@@ -278,6 +278,7 @@ public class EntityAICitizenWander implements IStateAI
         final List<EntityCitizen> nearby = citizen.level().getEntitiesOfClass(EntityCitizen.class,
           citizen.getBoundingBox().inflate(5.0), other -> other != citizen
             && other.isAlive()
+            && other.getCitizenData() != null
             && other.getCitizenColonyHandler().getColonyId() == citizen.getCitizenColonyHandler().getColonyId());
         if (nearby.isEmpty())
         {
@@ -285,17 +286,24 @@ public class EntityAICitizenWander implements IStateAI
         }
 
         nearby.sort(Comparator.comparingDouble(citizen::distanceToSqr));
-        final EntityCitizen other = nearby.get(0);
         final CitizenManager manager = (CitizenManager) citizen.getCitizenData().getColony().getCitizenManager();
         final long worldTime = citizen.level().getGameTime();
-        manager.getRelationshipManager().recordEncounter(citizen.getCitizenData(), other.getCitizenData(), worldTime);
-
-        if (other.getCitizenAI().getState() == WANDER_AT_LEISURE_SITE
-              && citizen.distanceToSqr(other) <= 16.0
-              && citizen.getCitizenData().getColony() == other.getCitizenData().getColony())
+        for (final EntityCitizen other : nearby)
         {
-            manager.getRelationshipManager().startConversation(citizen.getCitizenData().getId(),
-              other.getCitizenData().getId(), worldTime, 100L);
+            if (other.getCitizenData() == null || other.getCitizenData().getColony() != citizen.getCitizenData().getColony())
+            {
+                continue;
+            }
+
+            manager.getRelationshipManager().recordEncounter(citizen.getCitizenData(), other.getCitizenData(), worldTime);
+            if (other.getCitizenAI().getState() == WANDER_AT_LEISURE_SITE && citizen.distanceToSqr(other) <= 16.0)
+            {
+                if (manager.getRelationshipManager().startConversation(citizen.getCitizenData().getId(),
+                      other.getCitizenData().getId(), worldTime, 100L))
+                {
+                    break;
+                }
+            }
         }
     }
 
