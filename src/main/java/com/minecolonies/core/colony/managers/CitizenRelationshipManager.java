@@ -22,6 +22,7 @@ public final class CitizenRelationshipManager
     private static final String TAG_FRIENDSHIP = "Friendship";
     private static final String TAG_ROMANCE = "Romance";
     private static final String TAG_INTERACTIONS = "Interactions";
+    private static final String TAG_ENCOUNTERS = "Encounters";
     private static final String TAG_LAST_INTERACTION = "LastInteraction";
 
     private final Map<Long, Relationship> relationships = new HashMap<>();
@@ -46,6 +47,7 @@ public final class CitizenRelationshipManager
 
         final Relationship relationship = getOrCreate(first.getId(), second.getId());
         relationship.familiarity = increase(relationship.familiarity, 1);
+        relationship.encounters++;
         relationship.lastInteraction = worldTime;
         dirtyCallback.run();
     }
@@ -113,6 +115,12 @@ public final class CitizenRelationshipManager
         return relationship == null ? 0 : relationship.interactions;
     }
 
+    public int getEncounterCount(final int firstId, final int secondId)
+    {
+        final Relationship relationship = relationships.get(key(firstId, secondId));
+        return relationship == null ? 0 : relationship.encounters;
+    }
+
     public void removeCitizen(final int citizenId)
     {
         relationships.entrySet().removeIf(entry ->
@@ -138,6 +146,7 @@ public final class CitizenRelationshipManager
             relationship.friendship = clamp(entry.getInt(TAG_FRIENDSHIP));
             relationship.romance = clamp(entry.getInt(TAG_ROMANCE));
             relationship.interactions = Math.max(0, entry.getInt(TAG_INTERACTIONS));
+            relationship.encounters = Math.max(0, entry.getInt(TAG_ENCOUNTERS));
             relationship.lastInteraction = Math.max(0L, entry.getLong(TAG_LAST_INTERACTION));
             relationships.put(key(first, second), relationship);
         }
@@ -155,6 +164,7 @@ public final class CitizenRelationshipManager
             value.putInt(TAG_FRIENDSHIP, entry.getValue().friendship);
             value.putInt(TAG_ROMANCE, entry.getValue().romance);
             value.putInt(TAG_INTERACTIONS, entry.getValue().interactions);
+            value.putInt(TAG_ENCOUNTERS, entry.getValue().encounters);
             value.putLong(TAG_LAST_INTERACTION, entry.getValue().lastInteraction);
             list.add(value);
         }
@@ -199,6 +209,7 @@ public final class CitizenRelationshipManager
         private int friendship;
         private int romance;
         private int interactions;
+        private int encounters;
         private long lastInteraction;
     }
 }
