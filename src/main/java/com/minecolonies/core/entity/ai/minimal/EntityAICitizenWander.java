@@ -41,6 +41,7 @@ public class EntityAICitizenWander implements IStateAI
         GO_TO_LEISURE_SITE,
         WANDER_AT_LEISURE_SITE,
         CONVERSING,
+        FAMILY_ACTIVITY,
         DATING,
         READ_A_BOOK
     }
@@ -89,9 +90,12 @@ public class EntityAICitizenWander implements IStateAI
         citizen.getCitizenAI().addTransition(new TickingTransition<>(WANDER_AT_LEISURE_SITE,
           () -> hasActiveDate(), () -> DATING, 40));
         citizen.getCitizenAI().addTransition(new TickingTransition<>(WANDER_AT_LEISURE_SITE,
+          () -> hasActiveFamilyActivity(), () -> FAMILY_ACTIVITY, 35));
+        citizen.getCitizenAI().addTransition(new TickingTransition<>(WANDER_AT_LEISURE_SITE,
           () -> hasActiveConversation(), () -> CONVERSING, 30));
         citizen.getCitizenAI().addTransition(new TickingTransition<>(WANDER_AT_LEISURE_SITE, () -> true, this::wanderAtLeisureSite, 20));
         citizen.getCitizenAI().addTransition(new TickingTransition<>(CONVERSING, () -> true, this::converse, 20));
+        citizen.getCitizenAI().addTransition(new TickingTransition<>(FAMILY_ACTIVITY, () -> true, this::familyActivity, 20));
         citizen.getCitizenAI().addTransition(new TickingTransition<>(DATING, () -> true, this::date, 20));
         citizen.getCitizenAI().addTransition(new TickingTransition<>(READ_A_BOOK, () -> true, this::readABook, 20));
     }
@@ -298,6 +302,23 @@ public class EntityAICitizenWander implements IStateAI
     {
         final CitizenManager manager = (CitizenManager) citizen.getCitizenData().getColony().getCitizenManager();
         manager.getRelationshipManager().expireSessions(citizen.level().getGameTime());
+        final List<EntityCitizen> family = citizen.level().getEntitiesOfClass(EntityCitizen.class,
+          citizen.getBoundingBox().inflate(5.0), other -> other != citizen && other.isAlive()
+            && other.getCitizenData() != null
+            && other.getCitizenData().getColony() == citizen.getCitizenData().getColony()
+            && (citizen.getCitizenData().isRelatedTo(other.getCitizenData())
+              || citizen.getCitizenData().getPartner() == other.getCitizenData()
+              || other.getCitizenData().getPartner() == citizen.getCitizenData())
+            && other.getCitizenAI().getState() == WANDER_AT_LEISURE_SITE);
+        for (final EntityCitizen relative : family)
+        {
+            if (manager.getRelationshipManager().startFamilyActivity(citizen.getCitizenData(), relative.getCitizenData(),
+                  citizen.level().getGameTime(), 200L))
+            {
+                return;
+            }
+        }
+
         final List<EntityCitizen> nearby = citizen.level().getEntitiesOfClass(EntityCitizen.class,
           citizen.getBoundingBox().inflate(5.0), other -> other != citizen
             && other.isAlive()
@@ -351,6 +372,46 @@ public class EntityAICitizenWander implements IStateAI
                 }
             }
         }
+    }
+
+    private boolean hasActiveFamilyActivity()
+    {
+        final CitizenManager manager = (CitizenManager) citizen.getCitizenData().getColony().getCitizenManager();
+        for (final EntityCitizen other : citizen.level().getEntitiesOfClass(EntityCitizen.class,
+          citizen.getBoundingBox().inflate(5.0), candidate -> candidate != citizen && candidate.isAlive()
+            && candidate.getCitizenData() != null
+            && candidate.getCitizenData().getColony() == citizen.getCitizenData().getColony()))
+        {
+            if (manager.getRelationshipManager().hasFamilyActivity(citizen.getCitizenData().getId(), other.getCitizenData().getId()))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private IState familyActivity()
+    {
+        final CitizenManager manager = (CitizenManager) citizen.getCitizenData().getColony().getCitizenManager();
+        for (final EntityCitizen relative : citizen.level().getEntitiesOfClass(EntityCitizen.class,
+          citizen.getBoundingBox().inflate(5.0), candidate -> candidate != citizen && candidate.isAlive()
+            && candidate.getCitizenData() != null
+            && candidate.getCitizenData().getColony() == citizen.getCitizenData().getColony()
+            && manager.getRelationshipManager().hasFamilyActivity(citizen.getCitizenData().getId(), candidate.getCitizenData().getId())))
+        {
+            if (citizen.distanceToSqr(relative) > 25.0)
+            {
+                manager.getRelationshipManager().cancelFamilyActivity(citizen.getCitizenData().getId(), relative.getCitizenData().getId());
+                return CitizenAIState.IDLE;
+            }
+            citizen.getNavigation().stop();
+            relative.getNavigation().stop();
+            citizen.lookAt(relative, 30.0F, 30.0F);
+            relative.lookAt(citizen, 30.0F, 30.0F);
+            manager.getRelationshipManager().completeFamilyActivity(citizen.getCitizenData(), relative.getCitizenData(), citizen.level().getGameTime());
+            return FAMILY_ACTIVITY;
+        }
+        return CitizenAIState.IDLE;
     }
 
     private boolean hasActiveDate()
