@@ -279,6 +279,8 @@ public class EntityAICitizenWander implements IStateAI
      */
     private void trySocializeAtLeisureSite()
     {
+        final CitizenManager manager = (CitizenManager) citizen.getCitizenData().getColony().getCitizenManager();
+        manager.getRelationshipManager().expireSessions(citizen.level().getGameTime());
         final List<EntityCitizen> nearby = citizen.level().getEntitiesOfClass(EntityCitizen.class,
           citizen.getBoundingBox().inflate(5.0), other -> other != citizen
             && other.isAlive()
@@ -290,7 +292,6 @@ public class EntityAICitizenWander implements IStateAI
             return;
         }
 
-        final CitizenManager manager = (CitizenManager) citizen.getCitizenData().getColony().getCitizenManager();
         nearby.sort(Comparator
           .comparingInt((EntityCitizen other) -> manager.getRelationshipManager().getFriendship(
             citizen.getCitizenData().getId(), other.getCitizenData().getId()) * 4
