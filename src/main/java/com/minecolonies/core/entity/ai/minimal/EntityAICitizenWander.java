@@ -374,6 +374,31 @@ public class EntityAICitizenWander implements IStateAI
             return CitizenAIState.IDLE;
         }
 
+        // Sociable citizens sometimes seek an already established friend
+        // who is currently spending leisure time nearby.
+        final int sociability = citizen.getCitizenData().getPersonality().getSociability();
+        if (sociability >= 35 && citizen.getRandom().nextInt(100) < sociability / 5)
+        {
+            final CitizenManager manager = (CitizenManager) citizen.getCitizenData().getColony().getCitizenManager();
+            final List<EntityCitizen> friends = citizen.level().getEntitiesOfClass(EntityCitizen.class,
+              citizen.getBoundingBox().inflate(16.0), other -> other != citizen && other.isAlive()
+                && other.getCitizenData() != null
+                && other.getCitizenData().getColony() == citizen.getCitizenData().getColony()
+                && other.getCitizenAI().getState() == WANDER_AT_LEISURE_SITE
+                && manager.getRelationshipManager().getFriendship(
+                  citizen.getCitizenData().getId(), other.getCitizenData().getId()) >= 8);
+            friends.sort(Comparator
+              .comparingInt((EntityCitizen other) -> manager.getRelationshipManager().getFriendship(
+                citizen.getCitizenData().getId(), other.getCitizenData().getId())).reversed()
+              .thenComparingDouble(citizen::distanceToSqr));
+            if (!friends.isEmpty())
+            {
+                leisureSite = friends.get(0).blockPosition();
+                citizen.getCitizenAI().setCurrentDelay(20);
+                return GO_TO_LEISURE_SITE;
+            }
+        }
+
         final int randomBit = citizen.getRandom().nextInt(100);
         final int personalityLeisureChance = 1 + (citizen.getCitizenData().getPersonality().getPlayfulness()
           + citizen.getCitizenData().getPersonality().getSociability()) / 25;
