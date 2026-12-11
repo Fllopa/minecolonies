@@ -151,7 +151,7 @@ public final class CitizenRelationshipManager
     /** Allows at most one colony-wide gathering entry every 24,000 ticks. */
     public boolean tryMarkCommunityGathering(final long worldTime)
     {
-        if (worldTime - lastCommunityGatheringEvent < 24000L)
+        if (lastCommunityGatheringEvent > 0L && worldTime - lastCommunityGatheringEvent < 24000L)
         {
             return false;
         }
