@@ -90,7 +90,7 @@ public final class CitizenRelationshipManager
 
         // Romantic development is gated behind repeated real conversations,
         // established friendship, adult age and reciprocal compatibility.
-        if (!first.isChild() && !second.isChild()
+        if (!first.isChild() && !second.isChild() && !first.isRelatedTo(second)
               && first.getPartner() == null && second.getPartner() == null
               && relationship.interactions >= 6 && relationship.friendship >= 10
               && compatibility >= 70
