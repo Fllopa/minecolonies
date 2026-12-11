@@ -285,8 +285,13 @@ public class EntityAICitizenWander implements IStateAI
             return;
         }
 
-        nearby.sort(Comparator.comparingDouble(citizen::distanceToSqr));
         final CitizenManager manager = (CitizenManager) citizen.getCitizenData().getColony().getCitizenManager();
+        nearby.sort(Comparator
+          .comparingInt((EntityCitizen other) -> manager.getRelationshipManager().getFriendship(
+            citizen.getCitizenData().getId(), other.getCitizenData().getId()) * 2
+            + manager.getRelationshipManager().getPersonalityCompatibility(citizen.getCitizenData(), other.getCitizenData()))
+          .reversed()
+          .thenComparingDouble(citizen::distanceToSqr));
         final long worldTime = citizen.level().getGameTime();
         for (final EntityCitizen other : nearby)
         {
