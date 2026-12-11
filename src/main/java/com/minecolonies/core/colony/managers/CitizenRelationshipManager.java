@@ -1,0 +1,196 @@
+package com.minecolonies.core.colony.managers;
+
+import com.minecolonies.api.colony.ICitizenData;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Stores sparse, colony-wide social relationships. A pair is stored once,
+ * using the two citizen IDs in a canonical order.
+ */
+public final class CitizenRelationshipManager
+{
+    private static final String TAG_RELATIONSHIPS = "SocialRelationships";
+    private static final String TAG_FIRST = "First";
+    private static final String TAG_SECOND = "Second";
+    private static final String TAG_FAMILIARITY = "Familiarity";
+    private static final String TAG_FRIENDSHIP = "Friendship";
+    private static final String TAG_ROMANCE = "Romance";
+    private static final String TAG_INTERACTIONS = "Interactions";
+    private static final String TAG_LAST_INTERACTION = "LastInteraction";
+
+    private final Map<Long, Relationship> relationships = new HashMap<>();
+
+    /**
+     * Records a conversation between two citizens. Repeated conversations
+     * gradually build familiarity; friendship grows more slowly.
+     */
+    public void recordConversation(@NotNull final ICitizenData first, @NotNull final ICitizenData second, final long worldTime)
+    {
+        if (first.getId() == second.getId() || first.getColony() != second.getColony())
+        {
+            return;
+        }
+
+        final Relationship relationship = getOrCreate(first.getId(), second.getId());
+        relationship.familiarity = increase(relationship.familiarity, 2);
+        relationship.friendship = increase(relationship.friendship, 1);
+        relationship.interactions++;
+        relationship.lastInteraction = worldTime;
+    }
+
+    /**
+     * Records a shared leisure activity. This is stronger evidence of
+     * friendship than a brief conversation.
+     */
+    public void recordSharedActivity(@NotNull final ICitizenData first, @NotNull final ICitizenData second, final long worldTime)
+    {
+        if (first.getId() == second.getId() || first.getColony() != second.getColony())
+        {
+            return;
+        }
+
+        final Relationship relationship = getOrCreate(first.getId(), second.getId());
+        relationship.familiarity = increase(relationship.familiarity, 3);
+        relationship.friendship = increase(relationship.friendship, 3);
+        relationship.interactions++;
+        relationship.lastInteraction = worldTime;
+    }
+
+    /**
+     * Records reciprocal romantic progress. Children are never eligible.
+     * This method is deliberately separate from ordinary friendship growth.
+     */
+    public void recordMutualRomanticInterest(@NotNull final ICitizenData first, @NotNull final ICitizenData second, final long worldTime)
+    {
+        if (first.getId() == second.getId() || first.getColony() != second.getColony()
+              || first.isChild() || second.isChild())
+        {
+            return;
+        }
+
+        final Relationship relationship = getOrCreate(first.getId(), second.getId());
+        relationship.familiarity = increase(relationship.familiarity, 1);
+        relationship.romance = increase(relationship.romance, 2);
+        relationship.interactions++;
+        relationship.lastInteraction = worldTime;
+    }
+
+    public int getFamiliarity(final int firstId, final int secondId)
+    {
+        final Relationship relationship = relationships.get(key(firstId, secondId));
+        return relationship == null ? 0 : relationship.familiarity;
+    }
+
+    public int getFriendship(final int firstId, final int secondId)
+    {
+        final Relationship relationship = relationships.get(key(firstId, secondId));
+        return relationship == null ? 0 : relationship.friendship;
+    }
+
+    public int getRomanticAffinity(final int firstId, final int secondId)
+    {
+        final Relationship relationship = relationships.get(key(firstId, secondId));
+        return relationship == null ? 0 : relationship.romance;
+    }
+
+    public int getInteractionCount(final int firstId, final int secondId)
+    {
+        final Relationship relationship = relationships.get(key(firstId, secondId));
+        return relationship == null ? 0 : relationship.interactions;
+    }
+
+    public void removeCitizen(final int citizenId)
+    {
+        relationships.entrySet().removeIf(entry ->
+                firstId(entry.getKey()) == citizenId || secondId(entry.getKey()) == citizenId);
+    }
+
+    public void read(@NotNull final CompoundTag tag)
+    {
+        relationships.clear();
+        final ListTag list = tag.getList(TAG_RELATIONSHIPS, Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++)
+        {
+            final CompoundTag entry = list.getCompound(i);
+            final int first = entry.getInt(TAG_FIRST);
+            final int second = entry.getInt(TAG_SECOND);
+            if (first == second || first <= 0 || second <= 0)
+            {
+                continue;
+            }
+
+            final Relationship relationship = new Relationship();
+            relationship.familiarity = clamp(entry.getInt(TAG_FAMILIARITY));
+            relationship.friendship = clamp(entry.getInt(TAG_FRIENDSHIP));
+            relationship.romance = clamp(entry.getInt(TAG_ROMANCE));
+            relationship.interactions = Math.max(0, entry.getInt(TAG_INTERACTIONS));
+            relationship.lastInteraction = Math.max(0L, entry.getLong(TAG_LAST_INTERACTION));
+            relationships.put(key(first, second), relationship);
+        }
+    }
+
+    public void write(@NotNull final CompoundTag tag)
+    {
+        final ListTag list = new ListTag();
+        for (final Map.Entry<Long, Relationship> entry : relationships.entrySet())
+        {
+            final CompoundTag value = new CompoundTag();
+            value.putInt(TAG_FIRST, firstId(entry.getKey()));
+            value.putInt(TAG_SECOND, secondId(entry.getKey()));
+            value.putInt(TAG_FAMILIARITY, entry.getValue().familiarity);
+            value.putInt(TAG_FRIENDSHIP, entry.getValue().friendship);
+            value.putInt(TAG_ROMANCE, entry.getValue().romance);
+            value.putInt(TAG_INTERACTIONS, entry.getValue().interactions);
+            value.putLong(TAG_LAST_INTERACTION, entry.getValue().lastInteraction);
+            list.add(value);
+        }
+        tag.put(TAG_RELATIONSHIPS, list);
+    }
+
+    private Relationship getOrCreate(final int first, final int second)
+    {
+        return relationships.computeIfAbsent(key(first, second), ignored -> new Relationship());
+    }
+
+    private static int increase(final int value, final int amount)
+    {
+        return Math.min(100, value + amount);
+    }
+
+    private static int clamp(final int value)
+    {
+        return Math.max(0, Math.min(100, value));
+    }
+
+    private static long key(final int first, final int second)
+    {
+        final int low = Math.min(first, second);
+        final int high = Math.max(first, second);
+        return ((long) low << 32) | (high & 0xffffffffL);
+    }
+
+    private static int firstId(final long key)
+    {
+        return (int) (key >> 32);
+    }
+
+    private static int secondId(final long key)
+    {
+        return (int) key;
+    }
+
+    private static final class Relationship
+    {
+        private int familiarity;
+        private int friendship;
+        private int romance;
+        private int interactions;
+        private long lastInteraction;
+    }
+}
