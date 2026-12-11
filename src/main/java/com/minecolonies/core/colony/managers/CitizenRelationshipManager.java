@@ -33,8 +33,26 @@ public final class CitizenRelationshipManager
     }
 
     /**
-     * Records a conversation between two citizens. Repeated conversations
-     * gradually build familiarity; friendship grows more slowly.
+     * Records that two citizens have repeatedly encountered one another.
+     * An encounter establishes familiarity only; it is not treated as a
+     * conversation or shared activity and therefore cannot create friendship.
+     */
+    public void recordEncounter(@NotNull final ICitizenData first, @NotNull final ICitizenData second, final long worldTime)
+    {
+        if (first.getId() == second.getId() || first.getColony() != second.getColony())
+        {
+            return;
+        }
+
+        final Relationship relationship = getOrCreate(first.getId(), second.getId());
+        relationship.familiarity = increase(relationship.familiarity, 1);
+        relationship.lastInteraction = worldTime;
+        dirtyCallback.run();
+    }
+
+    /**
+     * Records a real conversation after the social interaction system has
+     * confirmed that both citizens participated.
      */
     public void recordConversation(@NotNull final ICitizenData first, @NotNull final ICitizenData second, final long worldTime)
     {
@@ -46,25 +64,6 @@ public final class CitizenRelationshipManager
         final Relationship relationship = getOrCreate(first.getId(), second.getId());
         relationship.familiarity = increase(relationship.familiarity, 2);
         relationship.friendship = increase(relationship.friendship, 1);
-        relationship.interactions++;
-        relationship.lastInteraction = worldTime;
-        dirtyCallback.run();
-    }
-
-    /**
-     * Records a shared leisure activity. This is stronger evidence of
-     * friendship than a brief conversation.
-     */
-    public void recordSharedActivity(@NotNull final ICitizenData first, @NotNull final ICitizenData second, final long worldTime)
-    {
-        if (first.getId() == second.getId() || first.getColony() != second.getColony())
-        {
-            return;
-        }
-
-        final Relationship relationship = getOrCreate(first.getId(), second.getId());
-        relationship.familiarity = increase(relationship.familiarity, 3);
-        relationship.friendship = increase(relationship.friendship, 3);
         relationship.interactions++;
         relationship.lastInteraction = worldTime;
         dirtyCallback.run();
