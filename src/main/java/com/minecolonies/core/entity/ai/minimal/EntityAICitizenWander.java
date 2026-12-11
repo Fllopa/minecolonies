@@ -532,6 +532,29 @@ public class EntityAICitizenWander implements IStateAI
             return CitizenAIState.IDLE;
         }
 
+        // Family members receive priority over ordinary friendship visits.
+        if (citizen.getRandom().nextInt(100) < 20)
+        {
+            final List<EntityCitizen> relatives = citizen.level().getEntitiesOfClass(EntityCitizen.class,
+              citizen.getBoundingBox().inflate(16.0), other -> other != citizen && other.isAlive()
+                && other.getCitizenData() != null
+                && other.getCitizenData().getColony() == citizen.getCitizenData().getColony()
+                && (citizen.getCitizenData().isRelatedTo(other.getCitizenData())
+                  || citizen.getCitizenData().getPartner() == other.getCitizenData()
+                  || other.getCitizenData().getPartner() == citizen.getCitizenData())
+                && other.getCitizenAI().getState() == WANDER_AT_LEISURE_SITE);
+            relatives.sort(Comparator.comparingDouble(citizen::distanceToSqr));
+            if (!relatives.isEmpty())
+            {
+                leisureSite = relatives.get(0).blockPosition();
+                walkTo = null;
+                seekingFriend = true;
+                friendVisitTimer = 20 * 60;
+                citizen.getCitizenAI().setCurrentDelay(20);
+                return GO_TO_LEISURE_SITE;
+            }
+        }
+
         // Sociable citizens sometimes seek an already established friend
         // who is currently spending leisure time nearby.
         final int sociability = citizen.getCitizenData().getPersonality().getSociability();
