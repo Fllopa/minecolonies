@@ -25,6 +25,12 @@ public final class CitizenRelationshipManager
     private static final String TAG_LAST_INTERACTION = "LastInteraction";
 
     private final Map<Long, Relationship> relationships = new HashMap<>();
+    private final Runnable dirtyCallback;
+
+    public CitizenRelationshipManager(final Runnable dirtyCallback)
+    {
+        this.dirtyCallback = dirtyCallback;
+    }
 
     /**
      * Records a conversation between two citizens. Repeated conversations
@@ -42,6 +48,7 @@ public final class CitizenRelationshipManager
         relationship.friendship = increase(relationship.friendship, 1);
         relationship.interactions++;
         relationship.lastInteraction = worldTime;
+        dirtyCallback.run();
     }
 
     /**
@@ -60,6 +67,7 @@ public final class CitizenRelationshipManager
         relationship.friendship = increase(relationship.friendship, 3);
         relationship.interactions++;
         relationship.lastInteraction = worldTime;
+        dirtyCallback.run();
     }
 
     /**
@@ -79,6 +87,7 @@ public final class CitizenRelationshipManager
         relationship.romance = increase(relationship.romance, 2);
         relationship.interactions++;
         relationship.lastInteraction = worldTime;
+        dirtyCallback.run();
     }
 
     public int getFamiliarity(final int firstId, final int secondId)
