@@ -114,26 +114,6 @@ public final class CitizenRelationshipManager
     }
 
     /**
-     * Records reciprocal romantic progress. Children are never eligible.
-     * This method is deliberately separate from ordinary friendship growth.
-     */
-    public void recordMutualRomanticInterest(@NotNull final ICitizenData first, @NotNull final ICitizenData second, final long worldTime)
-    {
-        if (first.getId() == second.getId() || first.getColony() != second.getColony()
-              || first.isChild() || second.isChild())
-        {
-            return;
-        }
-
-        final Relationship relationship = getOrCreate(first.getId(), second.getId());
-        relationship.familiarity = increase(relationship.familiarity, 1);
-        relationship.romance = increase(relationship.romance, 2);
-        relationship.interactions++;
-        relationship.lastInteraction = worldTime;
-        dirtyCallback.run();
-    }
-
-    /**
      * Starts a short, reciprocal conversation session between two citizens.
      * Both citizens must be available in leisure AI before this is called.
      */
