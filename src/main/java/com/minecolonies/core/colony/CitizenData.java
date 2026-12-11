@@ -1447,6 +1447,12 @@ public class CitizenData implements ICitizenData
         {
             personality.deserializeNBT(nbtTagCompound.getCompound("Personality"));
         }
+        else
+        {
+            // Older colony saves do not contain personality data. Persist the
+            // generated migration defaults so they remain stable after reload.
+            markDirty(0);
+        }
         female = nbtTagCompound.getBoolean(TAG_FEMALE);
         paused = nbtTagCompound.getBoolean(TAG_PAUSED);
         isChild = nbtTagCompound.getBoolean(TAG_CHILD);
