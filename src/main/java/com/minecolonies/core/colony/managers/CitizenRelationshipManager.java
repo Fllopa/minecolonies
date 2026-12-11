@@ -183,11 +183,13 @@ public final class CitizenRelationshipManager
     {
         relationships.entrySet().removeIf(entry ->
                 firstId(entry.getKey()) == citizenId || secondId(entry.getKey()) == citizenId);
+        conversations.keySet().removeIf(pair -> firstId(pair) == citizenId || secondId(pair) == citizenId);
     }
 
     public void read(@NotNull final CompoundTag tag)
     {
         relationships.clear();
+        conversations.clear();
         final ListTag list = tag.getList(TAG_RELATIONSHIPS, Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++)
         {
