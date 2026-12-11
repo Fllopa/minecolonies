@@ -91,6 +91,7 @@ public class EntityAICitizenWander implements IStateAI
         this.speed = speed;
 
         citizen.getCitizenAI().addTransition(new TickingTransition<>(CitizenAIState.IDLE, () -> true, this::decide, 100));
+        citizen.getCitizenAI().addTransition(new TickingTransition<>(CitizenAIState.IDLE, this::hasActiveConversation, () -> CONVERSING, 30));
         citizen.getCitizenAI().addTransition(new TickingTransition<>(GO_TO_LEISURE_SITE, () -> true, this::goToLeisureSite, 20));
         citizen.getCitizenAI().addTransition(new TickingTransition<>(WANDER_AT_LEISURE_SITE,
           () -> hasActiveDate(), () -> DATING, 40));
