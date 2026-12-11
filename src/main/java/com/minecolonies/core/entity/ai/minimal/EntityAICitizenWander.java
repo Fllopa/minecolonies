@@ -18,6 +18,9 @@ import com.minecolonies.core.entity.other.SittingEntity;
 import com.minecolonies.core.entity.pathfinding.navigation.EntityNavigationUtils;
 import com.minecolonies.core.tileentities.TileEntityColonyBuilding;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -418,6 +421,7 @@ public class EntityAICitizenWander implements IStateAI
             relative.getNavigation().stop();
             citizen.lookAt(relative, 30.0F, 30.0F);
             relative.lookAt(citizen, 30.0F, 30.0F);
+            emitSocialIndicator(ParticleTypes.COMPOSTER);
             final boolean completed = manager.getRelationshipManager().completeFamilyActivity(
               citizen.getCitizenData(), relative.getCitizenData(), citizen.level().getGameTime());
             final int familyActivityCount = manager.getRelationshipManager().getFamilyActivityCount(
@@ -484,6 +488,7 @@ public class EntityAICitizenWander implements IStateAI
             other.getNavigation().stop();
             citizen.lookAt(other, 30.0F, 30.0F);
             other.lookAt(citizen, 30.0F, 30.0F);
+            emitSocialIndicator(ParticleTypes.HEART);
             final boolean wasDating = manager.getRelationshipManager().areDating(
               citizen.getCitizenData().getId(), other.getCitizenData().getId());
             final boolean completed = manager.getRelationshipManager().completeDate(
@@ -525,11 +530,21 @@ public class EntityAICitizenWander implements IStateAI
             other.getNavigation().stop();
             citizen.lookAt(other, 30.0F, 30.0F);
             other.lookAt(citizen, 30.0F, 30.0F);
+            emitSocialIndicator(ParticleTypes.HAPPY_VILLAGER);
             manager.getRelationshipManager().completeConversation(citizen.getCitizenData(), other.getCitizenData(), citizen.level().getGameTime());
             return CONVERSING;
         }
 
         return CitizenAIState.IDLE;
+    }
+
+    /** Emits a visible, low-frequency marker while a social session is active. */
+    private void emitSocialIndicator(final ParticleOptions particle)
+    {
+        if (citizen.level() instanceof ServerLevel serverLevel && citizen.level().getGameTime() % 10L == 0L)
+        {
+            serverLevel.sendParticles(particle, citizen.getX(), citizen.getY() + 2.2D, citizen.getZ(), 1, 0.12D, 0.12D, 0.12D, 0.0D);
+        }
     }
 
     private IState decide()
