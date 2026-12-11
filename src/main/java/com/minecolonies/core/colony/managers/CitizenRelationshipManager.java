@@ -1,6 +1,7 @@
 package com.minecolonies.core.colony.managers;
 
 import com.minecolonies.api.colony.ICitizenData;
+import com.minecolonies.core.colony.CitizenData;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -75,7 +76,9 @@ public final class CitizenRelationshipManager
 
         final Relationship relationship = getOrCreate(first.getId(), second.getId());
         relationship.familiarity = increase(relationship.familiarity, 2);
-        relationship.friendship = increase(relationship.friendship, 1);
+        final int compatibility = getPersonalityCompatibility(first, second);
+        final int friendshipGain = compatibility >= 70 ? 2 : compatibility >= 40 ? 1 : 0;
+        relationship.friendship = increase(relationship.friendship, friendshipGain);
         relationship.interactions++;
         relationship.lastInteraction = worldTime;
         relationship.lastConversation = worldTime;
@@ -155,6 +158,28 @@ public final class CitizenRelationshipManager
     public void cancelConversation(final int firstId, final int secondId)
     {
         conversations.remove(key(firstId, secondId));
+    }
+
+    /**
+     * Symmetric personality similarity from 0 to 100. Similarity affects
+     * friendship growth, while conversation itself always builds familiarity.
+     */
+    public int getPersonalityCompatibility(final ICitizenData first, final ICitizenData second)
+    {
+        if (!(first instanceof CitizenData firstData) || !(second instanceof CitizenData secondData))
+        {
+            return 50;
+        }
+
+        final var firstPersonality = firstData.getPersonality();
+        final var secondPersonality = secondData.getPersonality();
+        final int totalDifference =
+          Math.abs(firstPersonality.getSociability() - secondPersonality.getSociability())
+          + Math.abs(firstPersonality.getEmpathy() - secondPersonality.getEmpathy())
+          + Math.abs(firstPersonality.getCuriosity() - secondPersonality.getCuriosity())
+          + Math.abs(firstPersonality.getAmbition() - secondPersonality.getAmbition())
+          + Math.abs(firstPersonality.getPlayfulness() - secondPersonality.getPlayfulness());
+        return 100 - totalDifference / 5;
     }
 
     public int getFamiliarity(final int firstId, final int secondId)
