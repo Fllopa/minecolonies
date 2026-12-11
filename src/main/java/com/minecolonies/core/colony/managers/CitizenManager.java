@@ -183,6 +183,7 @@ public class CitizenManager implements ICitizenManager
         citizens.putAll(NBTUtils.streamCompound(compound.getList(TAG_CITIZENS, Tag.TAG_COMPOUND))
                           .map(s -> deserializeCitizen(provider, s))
                           .collect(Collectors.toMap(ICitizenData::getId, Function.identity())));
+        relationshipManager.retainCitizens(citizens.keySet());
 
         // Update child state after loading citizen data
         colony.updateHasChilds();
