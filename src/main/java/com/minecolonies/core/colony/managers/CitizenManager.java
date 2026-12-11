@@ -104,6 +104,9 @@ public class CitizenManager implements ICitizenManager
      */
     private Random random = new Random();
 
+    /** Colony-wide relationships, stored once per citizen pair. */
+    private final CitizenRelationshipManager relationshipManager = new CitizenRelationshipManager();
+
     /**
      * Whether all citizens excluding guards are sleeping
      */
@@ -174,6 +177,7 @@ public class CitizenManager implements ICitizenManager
     {
         citizens.forEach((id, citizen) -> citizen.getEntity().ifPresent(e -> e.remove(Entity.RemovalReason.DISCARDED)));
         citizens.clear();
+        relationshipManager.read(compound);
         //  Citizens before Buildings, because Buildings track the Citizens
         citizens.putAll(NBTUtils.streamCompound(compound.getList(TAG_CITIZENS, Tag.TAG_COMPOUND))
                           .map(s -> deserializeCitizen(provider, s))
@@ -201,6 +205,7 @@ public class CitizenManager implements ICitizenManager
     {
         @NotNull final ListTag citizenTagList = citizens.values().stream().map(citizen -> citizen.serializeNBT(provider)).collect(NBTUtils.toListNBT());
         compoundNBT.put(TAG_CITIZENS, citizenTagList);
+        relationshipManager.write(compoundNBT);
     }
 
     @Override
@@ -382,6 +387,7 @@ public class CitizenManager implements ICitizenManager
 
         //Remove the Citizen
         citizens.remove(citizen.getId());
+        relationshipManager.removeCitizen(citizen.getId());
 
         for (@NotNull final IBuilding building : colony.getServerBuildingManager().getBuildings().values())
         {
@@ -479,6 +485,16 @@ public class CitizenManager implements ICitizenManager
     public ICitizenData getCivilian(final int citizenId)
     {
         return citizens.get(citizenId);
+    }
+
+    /**
+     * Gets the colony-wide social relationship manager.
+     *
+     * @return relationship manager
+     */
+    public CitizenRelationshipManager getRelationshipManager()
+    {
+        return relationshipManager;
     }
 
     @Override
