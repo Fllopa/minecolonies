@@ -96,27 +96,20 @@ public class ReproductionManager implements IReproductionManager
                 return;
             }
 
-            final LivingBuildingModule module = newHome.getFirstModuleOccurance(LivingBuildingModule.class);
-            final List<ICitizenData> assignedCitizens = module.getAssignedCitizen();
-            assignedCitizens.removeIf(ICitizen::isChild);
-
             // A child may only be born to an adult couple whose relationship AI has
             // explicitly advanced them to the dating state. Housing alone is not enough.
             final CitizenRelationshipManager relationships = ((CitizenManager) colony.getCitizenManager()).getRelationshipManager();
+            final List<ICitizenData> adults = colony.getCitizenManager().getCitizens();
+            adults.removeIf(ICitizen::isChild);
             ICitizenData firstParent = null;
             ICitizenData secondParent = null;
-            for (int firstIndex = 0; firstIndex < assignedCitizens.size() && firstParent == null; firstIndex++)
+            for (int firstIndex = 0; firstIndex < adults.size() && firstParent == null; firstIndex++)
             {
-                final ICitizenData candidateFirst = assignedCitizens.get(firstIndex);
-                if (candidateFirst.isChild())
+                final ICitizenData candidateFirst = adults.get(firstIndex);
+                for (int secondIndex = firstIndex + 1; secondIndex < adults.size(); secondIndex++)
                 {
-                    continue;
-                }
-
-                for (int secondIndex = firstIndex + 1; secondIndex < assignedCitizens.size(); secondIndex++)
-                {
-                    final ICitizenData candidateSecond = assignedCitizens.get(secondIndex);
-                    if (candidateSecond.isChild() || candidateFirst.isFemale() == candidateSecond.isFemale()
+                    final ICitizenData candidateSecond = adults.get(secondIndex);
+                    if (candidateFirst.isFemale() == candidateSecond.isFemale()
                           || candidateFirst.isRelatedTo(candidateSecond)
                           || !relationships.areDating(candidateFirst.getId(), candidateSecond.getId()))
                     {
@@ -150,6 +143,7 @@ public class ReproductionManager implements IReproductionManager
                 }
             }
 
+            final LivingBuildingModule module = newHome.getFirstModuleOccurance(LivingBuildingModule.class);
             final ICitizenData newCitizen = colony.getCitizenManager().createAndRegisterCivilianData();
             firstParent.setPartner(secondParent.getId());
             secondParent.setPartner(firstParent.getId());
@@ -158,19 +152,13 @@ public class ReproductionManager implements IReproductionManager
             newCitizen.setIsChild(true);
 
             final List<String> possibleSuffixes = new ArrayList<>();
-            if (firstParent != null)
-            {
-                newCitizen.addSiblings(firstParent.getChildren().toArray(new Integer[0]));
-                firstParent.addChildren(newCitizen.getId());
-                possibleSuffixes.add(firstParent.getTextureSuffix());
-            }
+            newCitizen.addSiblings(firstParent.getChildren().toArray(new Integer[0]));
+            firstParent.addChildren(newCitizen.getId());
+            possibleSuffixes.add(firstParent.getTextureSuffix());
 
-            if (secondParent != null)
-            {
-                newCitizen.addSiblings(secondParent.getChildren().toArray(new Integer[0]));
-                secondParent.addChildren(newCitizen.getId());
-                possibleSuffixes.add(secondParent.getTextureSuffix());
-            }
+            newCitizen.addSiblings(secondParent.getChildren().toArray(new Integer[0]));
+            secondParent.addChildren(newCitizen.getId());
+            possibleSuffixes.add(secondParent.getTextureSuffix());
 
             newCitizen.setParents(firstParent.getName(), secondParent.getName());
             newCitizen.generateName(random, firstParent.getName(), secondParent.getName(), colony.getCitizenNameFile());
