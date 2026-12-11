@@ -76,7 +76,7 @@ public class ReproductionManager implements IReproductionManager
     {
         if ( (childCreationTimer -= MAX_TICKRATE) <= 0)
         {
-            childCreationTimer = (MIN_TIME_BEFORE_SPAWNTRY + random.nextInt(CHILD_SPAWN_INTERVAL)) * (colony.getCitizenManager().getCurrentCitizenCount() / Math.max(4, colony.getCitizenManager().getMaxCitizens()));
+            childCreationTimer = MIN_TIME_BEFORE_SPAWNTRY + random.nextInt(CHILD_SPAWN_INTERVAL);
             trySpawnChild();
         }
     }
