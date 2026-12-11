@@ -9,6 +9,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Stores sparse, colony-wide social relationships. A pair is stored once,
@@ -365,6 +366,13 @@ public final class CitizenRelationshipManager
         conversations.keySet().removeIf(pair -> firstId(pair) == citizenId || secondId(pair) == citizenId);
         dates.keySet().removeIf(pair -> firstId(pair) == citizenId || secondId(pair) == citizenId);
         familyActivities.keySet().removeIf(pair -> firstId(pair) == citizenId || secondId(pair) == citizenId);
+    }
+
+    /** Removes saved relationships that reference citizens absent from the loaded colony. */
+    public void retainCitizens(final Set<Integer> validCitizenIds)
+    {
+        relationships.entrySet().removeIf(entry ->
+                !validCitizenIds.contains(firstId(entry.getKey())) || !validCitizenIds.contains(secondId(entry.getKey())));
     }
 
     public void read(@NotNull final CompoundTag tag)
