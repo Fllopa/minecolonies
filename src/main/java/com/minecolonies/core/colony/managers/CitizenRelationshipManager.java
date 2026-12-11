@@ -81,7 +81,8 @@ public final class CitizenRelationshipManager
         final Relationship relationship = getOrCreate(first.getId(), second.getId());
         relationship.familiarity = increase(relationship.familiarity, 2);
         final int compatibility = getPersonalityCompatibility(first, second);
-        final int friendshipGain = compatibility >= 70 ? 2 : compatibility >= 40 ? 1 : 0;
+        // Repeated contact must establish familiarity before friendship grows.
+        final int friendshipGain = relationship.familiarity >= 3 ? (compatibility >= 70 ? 2 : 1) : 0;
         relationship.friendship = increase(relationship.friendship, friendshipGain);
         relationship.interactions++;
         relationship.lastInteraction = worldTime;
@@ -91,7 +92,7 @@ public final class CitizenRelationshipManager
         // established friendship, adult age and reciprocal compatibility.
         if (!first.isChild() && !second.isChild()
               && first.getPartner() == null && second.getPartner() == null
-              && relationship.interactions >= 6 && relationship.friendship >= 15
+              && relationship.interactions >= 6 && relationship.friendship >= 10
               && compatibility >= 70
               && hasReciprocalRomanticTraits(first, second))
         {
