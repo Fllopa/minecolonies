@@ -264,6 +264,9 @@ public class CitizenData implements ICitizenData
      */
     private final Random random = new Random();
 
+    /** Persistent personality traits. */
+    private CitizenPersonality personality;
+
     /**
      * Chance to complain for having no guard nearby
      */
@@ -365,6 +368,7 @@ public class CitizenData implements ICitizenData
         this.citizenSkillHandler = new CitizenSkillHandler();
         this.citizenFoodHandler = new CitizenFoodHandler(this);
         citizenDiseaseHandler = new CitizenDiseaseHandler(this);
+        personality = CitizenPersonality.generate(random);
     }
 
     @Override
@@ -1331,6 +1335,7 @@ public class CitizenData implements ICitizenData
         final CompoundTag nbtTagCompound = new CompoundTag();
 
         nbtTagCompound.putInt(TAG_ID, id);
+        nbtTagCompound.put("Personality", personality.serializeNBT());
         nbtTagCompound.putString(TAG_NAME, name);
         nbtTagCompound.putString(TAG_SUFFIX, textureSuffix);
         nbtTagCompound.putInt(TAG_SOUND_PROFILE, voiceProfile);
@@ -1438,6 +1443,10 @@ public class CitizenData implements ICitizenData
     public void deserializeNBT(@NotNull final HolderLookup.Provider provider, final CompoundTag nbtTagCompound)
     {
         name = nbtTagCompound.getString(TAG_NAME);
+        if (nbtTagCompound.contains("Personality", Tag.TAG_COMPOUND))
+        {
+            personality.deserializeNBT(nbtTagCompound.getCompound("Personality"));
+        }
         female = nbtTagCompound.getBoolean(TAG_FEMALE);
         paused = nbtTagCompound.getBoolean(TAG_PAUSED);
         isChild = nbtTagCompound.getBoolean(TAG_CHILD);
@@ -1606,6 +1615,16 @@ public class CitizenData implements ICitizenData
         {
             this.textureUUID = nbtTagCompound.getUUID(TAG_TEXTURE_UUID);
         }
+    }
+
+    /**
+     * Get this citizen's persistent personality traits.
+     *
+     * @return the personality data.
+     */
+    public CitizenPersonality getPersonality()
+    {
+        return personality;
     }
 
     @Override
