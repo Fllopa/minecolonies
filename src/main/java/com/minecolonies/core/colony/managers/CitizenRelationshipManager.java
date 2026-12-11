@@ -24,8 +24,12 @@ public final class CitizenRelationshipManager
     private static final String TAG_INTERACTIONS = "Interactions";
     private static final String TAG_ENCOUNTERS = "Encounters";
     private static final String TAG_LAST_INTERACTION = "LastInteraction";
+    private static final String TAG_LAST_ENCOUNTER = "LastEncounter";
+
+    private static final long ENCOUNTER_COOLDOWN_TICKS = 1200L;
 
     private final Map<Long, Relationship> relationships = new HashMap<>();
+    private final Map<Long, Conversation> conversations = new HashMap<>();
     private final Runnable dirtyCallback;
 
     public CitizenRelationshipManager(final Runnable dirtyCallback)
@@ -46,8 +50,13 @@ public final class CitizenRelationshipManager
         }
 
         final Relationship relationship = getOrCreate(first.getId(), second.getId());
+        if (relationship.encounters > 0 && worldTime - relationship.lastEncounter < ENCOUNTER_COOLDOWN_TICKS)
+        {
+            return;
+        }
         relationship.familiarity = increase(relationship.familiarity, 1);
         relationship.encounters++;
+        relationship.lastEncounter = worldTime;
         relationship.lastInteraction = worldTime;
         dirtyCallback.run();
     }
@@ -89,6 +98,55 @@ public final class CitizenRelationshipManager
         relationship.interactions++;
         relationship.lastInteraction = worldTime;
         dirtyCallback.run();
+    }
+
+    /**
+     * Starts a short, reciprocal conversation session between two citizens.
+     * Both citizens must be available in leisure AI before this is called.
+     */
+    public boolean startConversation(final int firstId, final int secondId, final long worldTime, final long durationTicks)
+    {
+        if (firstId <= 0 || secondId <= 0 || firstId == secondId)
+        {
+            return false;
+        }
+
+        final long pairKey = key(firstId, secondId);
+        if (conversations.containsKey(pairKey))
+        {
+            return false;
+        }
+
+        conversations.put(pairKey, new Conversation(worldTime + Math.max(1L, durationTicks)));
+        return true;
+    }
+
+    public boolean hasConversation(final int firstId, final int secondId)
+    {
+        return conversations.containsKey(key(firstId, secondId));
+    }
+
+    /**
+     * Completes the shared session once. The second citizen to tick cannot
+     * award duplicate relationship progress.
+     */
+    public boolean completeConversation(final ICitizenData first, final ICitizenData second, final long worldTime)
+    {
+        final long pairKey = key(first.getId(), second.getId());
+        final Conversation conversation = conversations.get(pairKey);
+        if (conversation == null || worldTime < conversation.endTime)
+        {
+            return false;
+        }
+
+        conversations.remove(pairKey);
+        recordConversation(first, second, worldTime);
+        return true;
+    }
+
+    public void cancelConversation(final int firstId, final int secondId)
+    {
+        conversations.remove(key(firstId, secondId));
     }
 
     public int getFamiliarity(final int firstId, final int secondId)
@@ -148,6 +206,7 @@ public final class CitizenRelationshipManager
             relationship.interactions = Math.max(0, entry.getInt(TAG_INTERACTIONS));
             relationship.encounters = Math.max(0, entry.getInt(TAG_ENCOUNTERS));
             relationship.lastInteraction = Math.max(0L, entry.getLong(TAG_LAST_INTERACTION));
+            relationship.lastEncounter = Math.max(0L, entry.getLong(TAG_LAST_ENCOUNTER));
             relationships.put(key(first, second), relationship);
         }
     }
@@ -166,6 +225,7 @@ public final class CitizenRelationshipManager
             value.putInt(TAG_INTERACTIONS, entry.getValue().interactions);
             value.putInt(TAG_ENCOUNTERS, entry.getValue().encounters);
             value.putLong(TAG_LAST_INTERACTION, entry.getValue().lastInteraction);
+            value.putLong(TAG_LAST_ENCOUNTER, entry.getValue().lastEncounter);
             list.add(value);
         }
         tag.put(TAG_RELATIONSHIPS, list);
@@ -203,6 +263,16 @@ public final class CitizenRelationshipManager
         return (int) key;
     }
 
+    private static final class Conversation
+    {
+        private final long endTime;
+
+        private Conversation(final long endTime)
+        {
+            this.endTime = endTime;
+        }
+    }
+
     private static final class Relationship
     {
         private int familiarity;
@@ -211,5 +281,6 @@ public final class CitizenRelationshipManager
         private int interactions;
         private int encounters;
         private long lastInteraction;
+        private long lastEncounter;
     }
 }
