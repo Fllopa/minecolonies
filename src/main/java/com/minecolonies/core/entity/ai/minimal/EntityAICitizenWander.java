@@ -303,7 +303,6 @@ public class EntityAICitizenWander implements IStateAI
     private void trySocializeAtLeisureSite()
     {
         final CitizenManager manager = (CitizenManager) citizen.getCitizenData().getColony().getCitizenManager();
-        manager.getRelationshipManager().expireSessions(citizen.level().getGameTime());
         final List<EntityCitizen> family = citizen.level().getEntitiesOfClass(EntityCitizen.class,
           citizen.getBoundingBox().inflate(5.0), other -> other != citizen && other.isAlive()
             && other.getCitizenData() != null
