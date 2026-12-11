@@ -604,7 +604,7 @@ public class CitizenManager implements ICitizenManager
         for (int i = 0; i < workingCitizens.size(); i++)
         {
             final ICitizenData first = workingCitizens.get(i);
-            final var firstEntity = first.getEntity().orElse(null);
+            final AbstractEntityCitizen firstEntity = first.getEntity().orElse(null);
             if (firstEntity == null || !firstEntity.isAlive())
             {
                 continue;
@@ -618,7 +618,7 @@ public class CitizenManager implements ICitizenManager
                     continue;
                 }
 
-                final var secondEntity = second.getEntity().orElse(null);
+                final AbstractEntityCitizen secondEntity = second.getEntity().orElse(null);
                 if (secondEntity != null && secondEntity.isAlive() && firstEntity.distanceToSqr(secondEntity) <= 64.0)
                 {
                     relationshipManager.recordEncounter(first, second, worldTime);
