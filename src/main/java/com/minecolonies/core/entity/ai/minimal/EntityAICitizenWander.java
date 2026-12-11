@@ -289,7 +289,8 @@ public class EntityAICitizenWander implements IStateAI
         nearby.sort(Comparator
           .comparingInt((EntityCitizen other) -> manager.getRelationshipManager().getFriendship(
             citizen.getCitizenData().getId(), other.getCitizenData().getId()) * 4
-            + manager.getRelationshipManager().getPersonalityCompatibility(citizen.getCitizenData(), other.getCitizenData()))
+            + manager.getRelationshipManager().getPersonalityCompatibility(citizen.getCitizenData(), other.getCitizenData())
+            + (manager.getRelationshipManager().areDating(citizen.getCitizenData().getId(), other.getCitizenData().getId()) ? 1000 : 0))
           .reversed()
           .thenComparingDouble(citizen::distanceToSqr));
         final long worldTime = citizen.level().getGameTime();
@@ -305,9 +306,11 @@ public class EntityAICitizenWander implements IStateAI
             {
                 final int friendship = manager.getRelationshipManager().getFriendship(
                   citizen.getCitizenData().getId(), other.getCitizenData().getId());
-                // Established friends spend longer together than citizens who are
-                // only beginning to get acquainted.
-                final long sharedTime = 100L + Math.min(500L, friendship * 5L);
+                final boolean dating = manager.getRelationshipManager().areDating(
+                  citizen.getCitizenData().getId(), other.getCitizenData().getId());
+                // Established friends spend longer together; dating couples
+                // reserve a longer shared leisure period.
+                final long sharedTime = dating ? 600L : 100L + Math.min(500L, friendship * 5L);
                 if (manager.getRelationshipManager().startConversation(citizen.getCitizenData().getId(),
                       other.getCitizenData().getId(), worldTime, sharedTime))
                 {
