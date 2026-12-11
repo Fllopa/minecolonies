@@ -81,12 +81,18 @@ public class RenderBipedCitizen extends MobRenderer<AbstractEntityCitizen, Citiz
 
     private void setupMainModelFrom(@NotNull final AbstractEntityCitizen citizen)
     {
-        final IModelType modelType = IModelTypeRegistry.getInstance().getModelType(citizen.getModelType());
+        final IModelTypeRegistry registry = IModelTypeRegistry.getInstance();
+        IModelType modelType = registry.getModelType(citizen.getModelType());
+        if (modelType == null)
+        {
+            modelType = registry.getModelType(ModModelTypes.CITIZEN_ID);
+        }
+
         model = citizen.isFemale() ? modelType.getFemaleModel() : modelType.getMaleModel();
         if (model == null)
         {
-            //no if base, or the next condition, get player model!
-            model = citizen.isFemale() ? modelType.getFemaleModel() : modelType.getMaleModel();
+            // Some model types intentionally provide only one shared model.
+            model = modelType.getMaleModel();
         }
 
         if (citizen.getCitizenDataView() != null && citizen.getCitizenDataView().getCustomTexture() != null)
