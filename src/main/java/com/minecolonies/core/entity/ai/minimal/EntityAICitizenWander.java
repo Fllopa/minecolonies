@@ -6,6 +6,7 @@ import com.minecolonies.api.entity.ai.statemachine.states.CitizenAIState;
 import com.minecolonies.api.entity.ai.statemachine.states.IState;
 import com.minecolonies.api.entity.ai.statemachine.tickratestatemachine.TickingTransition;
 import com.minecolonies.api.util.MathUtils;
+import com.minecolonies.core.colony.managers.CitizenManager;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingLibrary;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingUniversity;
 import com.minecolonies.core.colony.jobs.AbstractJobGuard;
@@ -61,6 +62,9 @@ public class EntityAICitizenWander implements IStateAI
      * Leisure site to path to.
      */
     private BlockPos leisureSite;
+
+    /** Ticks until this citizen may initiate another social interaction. */
+    private int socialInteractionCooldown;
 
     /**
      * Instantiates this task.
@@ -144,6 +148,16 @@ public class EntityAICitizenWander implements IStateAI
 
     private IState wanderAtLeisureSite()
     {
+        if (socialInteractionCooldown > 0)
+        {
+            socialInteractionCooldown -= 20;
+        }
+        else
+        {
+            trySocializeAtLeisureSite();
+            socialInteractionCooldown = 20 * 30;
+        }
+
         if (leisureSite == null || citizen.getRandom().nextInt(60 * 5) < 1)
         {
             leisureSite = null;
@@ -249,6 +263,31 @@ public class EntityAICitizenWander implements IStateAI
             return WANDER_AT_LEISURE_SITE;
         }
         return CitizenAIState.IDLE;
+    }
+
+    /**
+     * Records an actual nearby encounter during leisure, rather than creating
+     * relationships from random citizen pairs or background score changes.
+     */
+    private void trySocializeAtLeisureSite()
+    {
+        final List<EntityCitizen> nearby = citizen.level().getEntitiesOfClass(EntityCitizen.class,
+          citizen.getBoundingBox().inflate(5.0), other -> other != citizen
+            && other.isAlive()
+            && other.getCitizenColonyHandler().getColonyId() == citizen.getCitizenColonyHandler().getColonyId());
+        if (nearby.isEmpty())
+        {
+            return;
+        }
+
+        nearby.sort(Comparator.comparingDouble(citizen::distanceToSqr));
+        final EntityCitizen other = nearby.get(0);
+        final CitizenManager manager = (CitizenManager) citizen.getCitizenData().getColony().getCitizenManager();
+        manager.getRelationshipManager().recordConversation(citizen.getCitizenData(), other.getCitizenData(), citizen.level().getGameTime());
+        if (citizen.distanceToSqr(other) <= 9.0)
+        {
+            manager.getRelationshipManager().recordSharedActivity(citizen.getCitizenData(), other.getCitizenData(), citizen.level().getGameTime());
+        }
     }
 
     private IState decide()
