@@ -4,7 +4,6 @@ import com.minecolonies.api.MinecoloniesAPIProxy;
 import com.minecolonies.api.advancements.AdvancementTriggers;
 import com.minecolonies.api.colony.ICitizen;
 import com.minecolonies.api.colony.ICitizenData;
-import com.minecolonies.api.colony.ICivilianData;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.colony.managers.interfaces.IReproductionManager;
@@ -91,11 +90,6 @@ public class ReproductionManager implements IReproductionManager
         // Spawn a child when adults are present
         if (colony.getSettings().getSetting(BuildingTownHall.MOVE_IN).getValue() && colony.getCitizenManager().getCurrentCitizenCount() < colony.getCitizenManager().getMaxCitizens() && colony.getCitizenManager().getCurrentCitizenCount() >= Math.min(MIN_SIZE_FOR_REPRO, MinecoloniesAPIProxy.getInstance().getConfig().getServer().initialCitizenAmount.get()))
         {
-            if (!checkForBioParents())
-            {
-                return;
-            }
-
             final IBuilding newHome = colony.getServerBuildingManager().getHouseWithSpareBed();
             if (newHome == null)
             {
@@ -105,6 +99,46 @@ public class ReproductionManager implements IReproductionManager
             final LivingBuildingModule module = newHome.getFirstModuleOccurance(LivingBuildingModule.class);
             final List<ICitizenData> assignedCitizens = module.getAssignedCitizen();
             assignedCitizens.removeIf(ICitizen::isChild);
+
+            // A child may only be born to an adult couple whose relationship AI has
+            // explicitly advanced them to the dating state. Housing alone is not enough.
+            final CitizenRelationshipManager relationships = ((CitizenManager) colony.getCitizenManager()).getRelationshipManager();
+            ICitizenData firstParent = null;
+            ICitizenData secondParent = null;
+            for (int firstIndex = 0; firstIndex < assignedCitizens.size() && firstParent == null; firstIndex++)
+            {
+                final ICitizenData candidateFirst = assignedCitizens.get(firstIndex);
+                if (candidateFirst.isChild())
+                {
+                    continue;
+                }
+
+                for (int secondIndex = firstIndex + 1; secondIndex < assignedCitizens.size(); secondIndex++)
+                {
+                    final ICitizenData candidateSecond = assignedCitizens.get(secondIndex);
+                    if (candidateSecond.isChild() || candidateFirst.isFemale() == candidateSecond.isFemale()
+                          || candidateFirst.isRelatedTo(candidateSecond)
+                          || !relationships.areDating(candidateFirst.getId(), candidateSecond.getId()))
+                    {
+                        continue;
+                    }
+
+                    final boolean unpaired = candidateFirst.getPartner() == null && candidateSecond.getPartner() == null;
+                    final boolean alreadyPartners = candidateFirst.getPartner() == candidateSecond
+                      && candidateSecond.getPartner() == candidateFirst;
+                    if (unpaired || alreadyPartners)
+                    {
+                        firstParent = candidateFirst;
+                        secondParent = candidateSecond;
+                        break;
+                    }
+                }
+            }
+
+            if (firstParent == null || secondParent == null)
+            {
+                return;
+            }
 
             boolean isOnlyChildInColony = true;
             for (final ICitizenData data : colony.getCitizenManager().getCitizens())
@@ -117,48 +151,8 @@ public class ReproductionManager implements IReproductionManager
             }
 
             final ICitizenData newCitizen = colony.getCitizenManager().createAndRegisterCivilianData();
-            ICitizenData firstParent;
-            ICitizenData secondParent;
-            if (!assignedCitizens.isEmpty())
-            {
-                firstParent = assignedCitizens.get(random.nextInt(assignedCitizens.size()));
-                secondParent = firstParent.getPartner();
-                if (secondParent == null)
-                {
-                    assignedCitizens.removeIf(cit -> cit.getPartner() != null || cit.getName().equals(firstParent.getName()) || cit.isRelatedTo(firstParent) || cit.isChild());
-                    if (assignedCitizens.size() > 0 && random.nextBoolean())
-                    {
-                        secondParent = assignedCitizens.get(random.nextInt(assignedCitizens.size()));
-                    }
-                    else
-                    {
-                        final BlockPos altPos = colony.getServerBuildingManager().getRandomBuilding(b -> b.hasModule(LivingBuildingModule.class) && !b.getPosition().equals(newHome.getPosition()) && BlockPosUtil.getDistance2D(b.getPosition(), newHome.getPosition()) < 50);
-                        if (altPos != null)
-                        {
-                            final IBuilding building = colony.getServerBuildingManager().getBuilding(altPos);
-                            final LivingBuildingModule altModule = building.getFirstModuleOccurance(LivingBuildingModule.class);
-
-                            final List<ICitizenData> newAssignedCitizens = altModule.getAssignedCitizen();
-                            newAssignedCitizens.removeIf(cit -> cit.isChild() || cit.getPartner() != null || cit.isRelatedTo(firstParent));
-                            if (newAssignedCitizens.size() > 0)
-                            {
-                                secondParent = newAssignedCitizens.get(random.nextInt(newAssignedCitizens.size()));
-                            }
-                        }
-                    }
-                }
-            }
-            else
-            {
-                firstParent = null;
-                secondParent = null;
-            }
-
-            if (secondParent != null)
-            {
-                firstParent.setPartner(secondParent.getId());
-                secondParent.setPartner(firstParent.getId());
-            }
+            firstParent.setPartner(secondParent.getId());
+            secondParent.setPartner(firstParent.getId());
 
             newCitizen.getCitizenSkillHandler().init(colony, firstParent, secondParent, random);
             newCitizen.setIsChild(true);
@@ -178,8 +172,8 @@ public class ReproductionManager implements IReproductionManager
                 possibleSuffixes.add(secondParent.getTextureSuffix());
             }
 
-            newCitizen.setParents(firstParent == null ? "" : firstParent.getName(), secondParent == null ? "" : secondParent.getName());
-            newCitizen.generateName(random, firstParent == null ? "" : firstParent.getName(), secondParent == null ? "" : secondParent.getName(), colony.getCitizenNameFile());
+            newCitizen.setParents(firstParent.getName(), secondParent.getName());
+            newCitizen.generateName(random, firstParent.getName(), secondParent.getName(), colony.getCitizenNameFile());
 
             module.assignCitizen(newCitizen);
 
@@ -218,49 +212,4 @@ public class ReproductionManager implements IReproductionManager
         }
     }
 
-    /**
-     * Check if there are potential biological parents in the colony.
-     * (At least one male/female citizen).
-     * @return true if so.
-     */
-    private boolean checkForBioParents()
-    {
-        boolean hasMale = false;
-        boolean hasFemale = false;
-
-        for (final ICitizenData data : colony.getCitizenManager().getCitizens())
-        {
-            if (data.isFemale())
-            {
-                hasFemale = true;
-            }
-            else
-            {
-                hasMale = true;
-            }
-
-            if (hasFemale && hasMale)
-            {
-                return true;
-            }
-        }
-
-        for (final ICivilianData data : colony.getVisitorManager().getCivilianDataMap().values())
-        {
-            if (data.isFemale())
-            {
-                hasFemale = true;
-            }
-            else
-            {
-                hasMale = true;
-            }
-
-            if (hasFemale && hasMale)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
 }
