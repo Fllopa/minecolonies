@@ -7,6 +7,7 @@ import com.minecolonies.api.entity.ai.statemachine.states.IState;
 import com.minecolonies.api.entity.ai.statemachine.tickratestatemachine.TickingTransition;
 import com.minecolonies.api.util.MathUtils;
 import com.minecolonies.core.colony.managers.CitizenManager;
+import com.minecolonies.core.colony.CitizenData;
 import com.minecolonies.core.colony.eventhooks.citizenEvents.CitizenSocialEvent;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingLibrary;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingUniversity;
@@ -566,7 +567,8 @@ public class EntityAICitizenWander implements IStateAI
 
         // Sociable citizens sometimes seek an already established friend
         // who is currently spending leisure time nearby.
-        final int sociability = citizen.getCitizenData().getPersonality().getSociability();
+        final CitizenData citizenData = (CitizenData) citizen.getCitizenData();
+        final int sociability = citizenData.getPersonality().getSociability();
         if (sociability >= 35 && citizen.getRandom().nextInt(100) < sociability / 5)
         {
             final CitizenManager manager = (CitizenManager) citizen.getCitizenData().getColony().getCitizenManager();
@@ -595,8 +597,8 @@ public class EntityAICitizenWander implements IStateAI
         }
 
         final int randomBit = citizen.getRandom().nextInt(100);
-        final int personalityLeisureChance = 1 + (citizen.getCitizenData().getPersonality().getPlayfulness()
-          + citizen.getCitizenData().getPersonality().getSociability()) / 25;
+        final int personalityLeisureChance = 1 + (citizenData.getPersonality().getPlayfulness()
+          + citizenData.getPersonality().getSociability()) / 25;
         if (randomBit < personalityLeisureChance)
         {
             leisureSite = citizen.getCitizenColonyHandler().getColonyOrRegister().getServerBuildingManager().getRandomLeisureSite();
