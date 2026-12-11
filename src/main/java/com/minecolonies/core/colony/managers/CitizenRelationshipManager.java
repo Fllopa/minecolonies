@@ -144,6 +144,28 @@ public final class CitizenRelationshipManager
         return true;
     }
 
+    /**
+     * Starts a short conversation for an explicit in-game diagnostic command.
+     * This bypasses only the normal conversation cooldown; the command validates
+     * that both adult citizens are present together at a leisure site.
+     */
+    public boolean startDebugConversation(final int firstId, final int secondId, final long worldTime)
+    {
+        if (firstId <= 0 || secondId <= 0 || firstId == secondId)
+        {
+            return false;
+        }
+
+        final long pairKey = key(firstId, secondId);
+        if (conversations.containsKey(pairKey) || dates.containsKey(pairKey) || familyActivities.containsKey(pairKey))
+        {
+            return false;
+        }
+
+        conversations.put(pairKey, new Conversation(worldTime + 100L));
+        return true;
+    }
+
     public boolean hasConversation(final int firstId, final int secondId)
     {
         return conversations.containsKey(key(firstId, secondId));
