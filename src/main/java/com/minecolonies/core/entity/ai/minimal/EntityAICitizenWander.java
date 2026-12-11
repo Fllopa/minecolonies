@@ -288,7 +288,7 @@ public class EntityAICitizenWander implements IStateAI
         final CitizenManager manager = (CitizenManager) citizen.getCitizenData().getColony().getCitizenManager();
         nearby.sort(Comparator
           .comparingInt((EntityCitizen other) -> manager.getRelationshipManager().getFriendship(
-            citizen.getCitizenData().getId(), other.getCitizenData().getId()) * 2
+            citizen.getCitizenData().getId(), other.getCitizenData().getId()) * 4
             + manager.getRelationshipManager().getPersonalityCompatibility(citizen.getCitizenData(), other.getCitizenData()))
           .reversed()
           .thenComparingDouble(citizen::distanceToSqr));
