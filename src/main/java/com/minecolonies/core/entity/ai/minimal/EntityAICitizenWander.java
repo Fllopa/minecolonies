@@ -310,8 +310,10 @@ public class EntityAICitizenWander implements IStateAI
             manager.getRelationshipManager().recordEncounter(citizen.getCitizenData(), other.getCitizenData(), worldTime);
             if (other.getCitizenAI().getState() == WANDER_AT_LEISURE_SITE && citizen.distanceToSqr(other) <= 16.0)
             {
-                if (!citizen.getCitizenData().isChild() && manager.getRelationshipManager().hasMutualRomanticInterest(
-                      citizen.getCitizenData().getId(), other.getCitizenData().getId())
+                if (!citizen.getCitizenData().isChild() && citizen.getCitizenData().getPartner() == null
+                      && other.getCitizenData().getPartner() == null
+                      && manager.getRelationshipManager().hasMutualRomanticInterest(
+                        citizen.getCitizenData().getId(), other.getCitizenData().getId())
                       && manager.getRelationshipManager().startDate(citizen.getCitizenData().getId(),
                         other.getCitizenData().getId(), worldTime, 600L))
                 {
@@ -366,11 +368,8 @@ public class EntityAICitizenWander implements IStateAI
     }
 
     /**
-     * Both participants stop their leisure movement, face one another and
-     * remain together for the session duration. Relationship progress is
-     * awarded once when the shared session completes.
+     * Both adults remain together for the date session; dating status is awarded only after two completed dates.
      */
-    /** Both adults remain together for the date session; dating status is awarded only after two completed dates. */
     private IState date()
     {
         final CitizenManager manager = (CitizenManager) citizen.getCitizenData().getColony().getCitizenManager();
