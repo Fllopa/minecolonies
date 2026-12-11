@@ -283,11 +283,7 @@ public class EntityAICitizenWander implements IStateAI
         nearby.sort(Comparator.comparingDouble(citizen::distanceToSqr));
         final EntityCitizen other = nearby.get(0);
         final CitizenManager manager = (CitizenManager) citizen.getCitizenData().getColony().getCitizenManager();
-        manager.getRelationshipManager().recordConversation(citizen.getCitizenData(), other.getCitizenData(), citizen.level().getGameTime());
-        if (citizen.distanceToSqr(other) <= 9.0)
-        {
-            manager.getRelationshipManager().recordSharedActivity(citizen.getCitizenData(), other.getCitizenData(), citizen.level().getGameTime());
-        }
+        manager.getRelationshipManager().recordEncounter(citizen.getCitizenData(), other.getCitizenData(), citizen.level().getGameTime());
     }
 
     private IState decide()
