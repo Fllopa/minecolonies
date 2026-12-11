@@ -30,12 +30,14 @@ public final class CitizenRelationshipManager
     private static final String TAG_DATING = "Dating";
     private static final String TAG_DATES_COMPLETED = "DatesCompleted";
     private static final String TAG_LAST_DATE = "LastDate";
+    private static final String TAG_FAMILY_ACTIVITIES = "FamilyActivities";
 
     private static final long ENCOUNTER_COOLDOWN_TICKS = 1200L;
 
     private final Map<Long, Relationship> relationships = new HashMap<>();
     private final Map<Long, Conversation> conversations = new HashMap<>();
     private final Map<Long, Conversation> dates = new HashMap<>();
+    private final Map<Long, Conversation> familyActivities = new HashMap<>();
     private final Runnable dirtyCallback;
 
     public CitizenRelationshipManager(final Runnable dirtyCallback)
@@ -145,6 +147,52 @@ public final class CitizenRelationshipManager
         return conversations.containsKey(key(firstId, secondId));
     }
 
+    /** Starts a short shared family activity for related citizens or partners. */
+    public boolean startFamilyActivity(final ICitizenData first, final ICitizenData second, final long worldTime, final long durationTicks)
+    {
+        if (first.getId() == second.getId() || first.getColony() != second.getColony()
+              || !(first.isRelatedTo(second) || first.getPartner() == second || second.getPartner() == first))
+        {
+            return false;
+        }
+        final long pairKey = key(first.getId(), second.getId());
+        final Relationship relationship = getOrCreate(first.getId(), second.getId());
+        if (familyActivities.containsKey(pairKey) || conversations.containsKey(pairKey) || dates.containsKey(pairKey)
+              || (relationship.familyActivities > 0 && worldTime - relationship.lastFamilyActivity < 1200L))
+        {
+            return false;
+        }
+        familyActivities.put(pairKey, new Conversation(worldTime + Math.max(1L, durationTicks)));
+        return true;
+    }
+
+    public boolean hasFamilyActivity(final int firstId, final int secondId)
+    {
+        return familyActivities.containsKey(key(firstId, secondId));
+    }
+
+    public boolean completeFamilyActivity(final ICitizenData first, final ICitizenData second, final long worldTime)
+    {
+        final long pairKey = key(first.getId(), second.getId());
+        final Conversation activity = familyActivities.get(pairKey);
+        final Relationship relationship = relationships.get(pairKey);
+        if (activity == null || relationship == null || worldTime < activity.endTime)
+        {
+            return false;
+        }
+        familyActivities.remove(pairKey);
+        relationship.familyActivities++;
+        relationship.lastFamilyActivity = worldTime;
+        relationship.familiarity = increase(relationship.familiarity, 1);
+        dirtyCallback.run();
+        return true;
+    }
+
+    public void cancelFamilyActivity(final int firstId, final int secondId)
+    {
+        familyActivities.remove(key(firstId, secondId));
+    }
+
     /** Starts a date only after both adults have developed mutual romantic interest. */
     public boolean startDate(final int firstId, final int secondId, final long worldTime, final long durationTicks)
     {
@@ -201,6 +249,7 @@ public final class CitizenRelationshipManager
     {
         conversations.entrySet().removeIf(entry -> worldTime > entry.getValue().endTime + 1200L);
         dates.entrySet().removeIf(entry -> worldTime > entry.getValue().endTime + 1200L);
+        familyActivities.entrySet().removeIf(entry -> worldTime > entry.getValue().endTime + 1200L);
     }
 
     /**
@@ -296,6 +345,7 @@ public final class CitizenRelationshipManager
                 firstId(entry.getKey()) == citizenId || secondId(entry.getKey()) == citizenId);
         conversations.keySet().removeIf(pair -> firstId(pair) == citizenId || secondId(pair) == citizenId);
         dates.keySet().removeIf(pair -> firstId(pair) == citizenId || secondId(pair) == citizenId);
+        familyActivities.keySet().removeIf(pair -> firstId(pair) == citizenId || secondId(pair) == citizenId);
     }
 
     public void read(@NotNull final CompoundTag tag)
@@ -303,6 +353,7 @@ public final class CitizenRelationshipManager
         relationships.clear();
         conversations.clear();
         dates.clear();
+        familyActivities.clear();
         final ListTag list = tag.getList(TAG_RELATIONSHIPS, Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++)
         {
@@ -326,6 +377,8 @@ public final class CitizenRelationshipManager
             relationship.dating = entry.getBoolean(TAG_DATING);
             relationship.datesCompleted = Math.max(0, entry.getInt(TAG_DATES_COMPLETED));
             relationship.lastDate = Math.max(0L, entry.getLong(TAG_LAST_DATE));
+            relationship.familyActivities = Math.max(0, entry.getInt(TAG_FAMILY_ACTIVITIES));
+            relationship.lastFamilyActivity = Math.max(0L, entry.getLong("LastFamilyActivity"));
             relationships.put(key(first, second), relationship);
         }
     }
@@ -349,6 +402,8 @@ public final class CitizenRelationshipManager
             value.putBoolean(TAG_DATING, entry.getValue().dating);
             value.putInt(TAG_DATES_COMPLETED, entry.getValue().datesCompleted);
             value.putLong(TAG_LAST_DATE, entry.getValue().lastDate);
+            value.putInt(TAG_FAMILY_ACTIVITIES, entry.getValue().familyActivities);
+            value.putLong("LastFamilyActivity", entry.getValue().lastFamilyActivity);
             list.add(value);
         }
         tag.put(TAG_RELATIONSHIPS, list);
@@ -409,5 +464,7 @@ public final class CitizenRelationshipManager
         private boolean dating;
         private int datesCompleted;
         private long lastDate;
+        private int familyActivities;
+        private long lastFamilyActivity;
     }
 }
