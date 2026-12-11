@@ -325,7 +325,9 @@ public class EntityAICitizenWander implements IStateAI
             && other.isAlive()
             && other.getCitizenData() != null
             && other.getCitizenData().isChild() == citizen.getCitizenData().isChild()
-            && other.getCitizenColonyHandler().getColonyId() == citizen.getCitizenColonyHandler().getColonyId());
+            && other.getCitizenColonyHandler().getColonyId() == citizen.getCitizenColonyHandler().getColonyId()
+            && other.getCitizenAI().getState() == WANDER_AT_LEISURE_SITE
+            && citizen.distanceToSqr(other) <= 16.0);
         if (nearby.size() >= 2 && manager.getRelationshipManager().tryMarkCommunityGathering(citizen.level().getGameTime()))
         {
             final BlockPos eventPos = leisureSite == null ? citizen.blockPosition() : leisureSite;
