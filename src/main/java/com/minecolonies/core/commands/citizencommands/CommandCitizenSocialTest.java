@@ -6,6 +6,7 @@ import com.minecolonies.core.colony.managers.CitizenManager;
 import com.minecolonies.core.commands.arguments.ColonyIdArgument;
 import com.minecolonies.core.commands.commandTypes.IMCColonyOfficerCommand;
 import com.minecolonies.core.commands.commandTypes.IMCCommand;
+import com.minecolonies.api.entity.ai.statemachine.states.CitizenAIState;
 import com.minecolonies.core.entity.ai.minimal.EntityAICitizenWander;
 import com.minecolonies.core.entity.citizen.EntityCitizen;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -64,10 +65,13 @@ public class CommandCitizenSocialTest implements IMCColonyOfficerCommand
             return 0;
         }
 
-        if (first.getCitizenAI().getState() != EntityAICitizenWander.WanderState.WANDER_AT_LEISURE_SITE
-              || second.getCitizenAI().getState() != EntityAICitizenWander.WanderState.WANDER_AT_LEISURE_SITE)
+        final boolean firstAvailable = first.getCitizenAI().getState() == CitizenAIState.IDLE
+          || first.getCitizenAI().getState() == EntityAICitizenWander.WanderState.WANDER_AT_LEISURE_SITE;
+        final boolean secondAvailable = second.getCitizenAI().getState() == CitizenAIState.IDLE
+          || second.getCitizenAI().getState() == EntityAICitizenWander.WanderState.WANDER_AT_LEISURE_SITE;
+        if (!firstAvailable || !secondAvailable)
         {
-            context.getSource().sendFailure(Component.literal("Both citizens must be at a leisure site. Try again when they are idle there."));
+            context.getSource().sendFailure(Component.literal("Both citizens must be idle or at a leisure site."));
             return 0;
         }
 
