@@ -6,6 +6,8 @@ import com.minecolonies.api.entity.citizen.AbstractEntityCitizen;
 import com.minecolonies.api.entity.pathfinding.IMinecoloniesNavigator;
 import com.minecolonies.api.util.constant.translation.CommandTranslationConstants;
 import com.minecolonies.core.colony.buildings.modules.WorkerBuildingModule;
+import com.minecolonies.core.colony.managers.CitizenManager;
+import com.minecolonies.core.colony.managers.CitizenRelationshipManager;
 import com.minecolonies.core.commands.arguments.ColonyIdArgument;
 import com.minecolonies.core.commands.commandTypes.IMCColonyOfficerCommand;
 import com.minecolonies.core.commands.commandTypes.IMCCommand;
@@ -49,6 +51,47 @@ public class CommandCitizenInfo implements IMCColonyOfficerCommand
         }
 
         context.getSource().sendSuccess(() -> Component.translatable(CommandTranslationConstants.COMMAND_CITIZEN_INFO, citizenData.getId(), citizenData.getName()), false);
+
+        // Show social progress for this citizen so relationship AI can be checked in-game.
+        final CitizenRelationshipManager relationships = ((CitizenManager) colony.getCitizenManager()).getRelationshipManager();
+        context.getSource().sendSuccess(() -> Component.literal("=== Social relationships ==="), false);
+        boolean hasSocialData = false;
+        for (final ICitizenData other : colony.getCitizenManager().getCitizens())
+        {
+            if (other.getId() == citizenData.getId())
+            {
+                continue;
+            }
+
+            final int familiarity = relationships.getFamiliarity(citizenData.getId(), other.getId());
+            final int friendship = relationships.getFriendship(citizenData.getId(), other.getId());
+            final int romance = relationships.getRomanticAffinity(citizenData.getId(), other.getId());
+            final int conversations = relationships.getInteractionCount(citizenData.getId(), other.getId());
+            final int encounters = relationships.getEncounterCount(citizenData.getId(), other.getId());
+            final boolean dating = relationships.areDating(citizenData.getId(), other.getId());
+            final boolean activeConversation = relationships.hasConversation(citizenData.getId(), other.getId());
+            final boolean activeDate = relationships.hasDate(citizenData.getId(), other.getId());
+            final boolean activeFamilyActivity = relationships.hasFamilyActivity(citizenData.getId(), other.getId());
+
+            if (familiarity == 0 && friendship == 0 && romance == 0 && conversations == 0 && encounters == 0
+                  && !activeConversation && !activeDate && !activeFamilyActivity)
+            {
+                continue;
+            }
+
+            hasSocialData = true;
+            final String activity = activeDate ? "DATE"
+              : activeConversation ? "CONVERSATION"
+              : activeFamilyActivity ? "FAMILY ACTIVITY" : "NONE";
+            final String status = dating ? "DATING" : romance > 0 ? "ROMANTIC INTEREST" : friendship > 0 ? "FRIENDS" : "ACQUAINTANCES";
+            final String line = String.format("%s (#%d): familiarity=%d, friendship=%d, romance=%d, conversations=%d, encounters=%d, status=%s, active=%s",
+              other.getName(), other.getId(), familiarity, friendship, romance, conversations, encounters, status, activity);
+            context.getSource().sendSuccess(() -> Component.literal(line), false);
+        }
+        if (!hasSocialData)
+        {
+            context.getSource().sendSuccess(() -> Component.literal("No social interactions recorded yet."), false);
+        }
         final Optional<AbstractEntityCitizen> optionalEntityCitizen = citizenData.getEntity();
 
         if (optionalEntityCitizen.isPresent())
