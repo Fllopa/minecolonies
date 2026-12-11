@@ -589,6 +589,45 @@ public class CitizenManager implements ICitizenManager
     }
 
     /**
+     * Records work encounters only when two loaded citizens are actively
+     * working in the same building and are physically near one another.
+     * The relationship manager applies a per-pair cooldown.
+     */
+    private void recordWorkEncounters()
+    {
+        final List<ICitizenData> workingCitizens = citizens.values().stream()
+          .filter(data -> data.getWorkBuilding() != null && data.isWorking())
+          .filter(data -> data.getEntity().isPresent())
+          .toList();
+
+        final long worldTime = colony.getWorld().getGameTime();
+        for (int i = 0; i < workingCitizens.size(); i++)
+        {
+            final ICitizenData first = workingCitizens.get(i);
+            final var firstEntity = first.getEntity().orElse(null);
+            if (firstEntity == null || !firstEntity.isAlive())
+            {
+                continue;
+            }
+
+            for (int j = i + 1; j < workingCitizens.size(); j++)
+            {
+                final ICitizenData second = workingCitizens.get(j);
+                if (first.getWorkBuilding() != second.getWorkBuilding())
+                {
+                    continue;
+                }
+
+                final var secondEntity = second.getEntity().orElse(null);
+                if (secondEntity != null && secondEntity.isAlive() && firstEntity.distanceToSqr(secondEntity) <= 64.0)
+                {
+                    relationshipManager.recordEncounter(first, second, worldTime);
+                }
+            }
+        }
+    }
+
+    /**
      * Updates the citizen entities when needed and spawn the initial citizens on colony tick.
      *
      * @param colony the colony being ticked.
@@ -596,6 +635,8 @@ public class CitizenManager implements ICitizenManager
     @Override
     public void onColonyTick(final IColony colony)
     {
+        recordWorkEncounters();
+
         if (colony.getServerBuildingManager().hasTownHall() && (citizenRespawnTimer -= 500) < 0)
         {
             citizenRespawnTimer = 5 * 60 * TICKS_SECOND;
