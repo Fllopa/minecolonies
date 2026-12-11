@@ -193,6 +193,12 @@ public final class CitizenRelationshipManager
         familyActivities.remove(key(firstId, secondId));
     }
 
+    public int getFamilyActivityCount(final int firstId, final int secondId)
+    {
+        final Relationship relationship = relationships.get(key(firstId, secondId));
+        return relationship == null ? 0 : relationship.familyActivities;
+    }
+
     /** Starts a date only after both adults have developed mutual romantic interest. */
     public boolean startDate(final int firstId, final int secondId, final long worldTime, final long durationTicks)
     {
