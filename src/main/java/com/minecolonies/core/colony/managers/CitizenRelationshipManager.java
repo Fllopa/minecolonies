@@ -129,7 +129,7 @@ public final class CitizenRelationshipManager
         }
 
         final long pairKey = key(firstId, secondId);
-        if (conversations.containsKey(pairKey) || dates.containsKey(pairKey))
+        if (conversations.containsKey(pairKey) || dates.containsKey(pairKey) || familyActivities.containsKey(pairKey))
         {
             return false;
         }
@@ -223,7 +223,7 @@ public final class CitizenRelationshipManager
         final long pairKey = key(firstId, secondId);
         final Relationship relationship = relationships.get(pairKey);
         if (relationship == null || relationship.romance <= 0 || relationship.dating
-              || dates.containsKey(pairKey) || conversations.containsKey(pairKey)
+              || dates.containsKey(pairKey) || conversations.containsKey(pairKey) || familyActivities.containsKey(pairKey)
               || (relationship.datesCompleted > 0 && worldTime - relationship.lastDate < 2400L))
         {
             return false;
