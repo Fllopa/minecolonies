@@ -68,6 +68,10 @@ public class EntityAICitizenWander implements IStateAI
     /** Ticks until this citizen may initiate another social interaction. */
     private int socialInteractionCooldown;
 
+    /** True while this citizen is visiting a friend rather than a building leisure site. */
+    private boolean seekingFriend;
+    private int friendVisitTimer;
+
     /**
      * Instantiates this task.
      *
@@ -164,6 +168,19 @@ public class EntityAICitizenWander implements IStateAI
         {
             trySocializeAtLeisureSite();
             socialInteractionCooldown = 20 * 30;
+        }
+
+        if (seekingFriend)
+        {
+            friendVisitTimer -= 20;
+            if (friendVisitTimer <= 0)
+            {
+                seekingFriend = false;
+                leisureSite = null;
+                walkTo = null;
+                return CitizenAIState.IDLE;
+            }
+            return WANDER_AT_LEISURE_SITE;
         }
 
         if (leisureSite == null || citizen.getRandom().nextInt(60 * 5) < 1)
@@ -423,6 +440,8 @@ public class EntityAICitizenWander implements IStateAI
 
     private IState decide()
     {
+        seekingFriend = false;
+        friendVisitTimer = 0;
         if (!canUse())
         {
             return CitizenAIState.IDLE;
@@ -450,6 +469,9 @@ public class EntityAICitizenWander implements IStateAI
             if (!friends.isEmpty())
             {
                 leisureSite = friends.get(0).blockPosition();
+                walkTo = null;
+                seekingFriend = true;
+                friendVisitTimer = 20 * 60;
                 citizen.getCitizenAI().setCurrentDelay(20);
                 return GO_TO_LEISURE_SITE;
             }
