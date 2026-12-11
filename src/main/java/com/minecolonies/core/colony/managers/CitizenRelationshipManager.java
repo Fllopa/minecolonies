@@ -25,6 +25,7 @@ public final class CitizenRelationshipManager
     private static final String TAG_ENCOUNTERS = "Encounters";
     private static final String TAG_LAST_INTERACTION = "LastInteraction";
     private static final String TAG_LAST_ENCOUNTER = "LastEncounter";
+    private static final String TAG_LAST_CONVERSATION = "LastConversation";
 
     private static final long ENCOUNTER_COOLDOWN_TICKS = 1200L;
 
@@ -77,6 +78,7 @@ public final class CitizenRelationshipManager
         relationship.friendship = increase(relationship.friendship, 1);
         relationship.interactions++;
         relationship.lastInteraction = worldTime;
+        relationship.lastConversation = worldTime;
         dirtyCallback.run();
     }
 
@@ -113,6 +115,12 @@ public final class CitizenRelationshipManager
 
         final long pairKey = key(firstId, secondId);
         if (conversations.containsKey(pairKey))
+        {
+            return false;
+        }
+
+        final Relationship relationship = relationships.get(pairKey);
+        if (relationship != null && relationship.interactions > 0 && worldTime - relationship.lastConversation < 2400L)
         {
             return false;
         }
@@ -209,6 +217,7 @@ public final class CitizenRelationshipManager
             relationship.encounters = Math.max(0, entry.getInt(TAG_ENCOUNTERS));
             relationship.lastInteraction = Math.max(0L, entry.getLong(TAG_LAST_INTERACTION));
             relationship.lastEncounter = Math.max(0L, entry.getLong(TAG_LAST_ENCOUNTER));
+            relationship.lastConversation = Math.max(0L, entry.getLong(TAG_LAST_CONVERSATION));
             relationships.put(key(first, second), relationship);
         }
     }
@@ -228,6 +237,7 @@ public final class CitizenRelationshipManager
             value.putInt(TAG_ENCOUNTERS, entry.getValue().encounters);
             value.putLong(TAG_LAST_INTERACTION, entry.getValue().lastInteraction);
             value.putLong(TAG_LAST_ENCOUNTER, entry.getValue().lastEncounter);
+            value.putLong(TAG_LAST_CONVERSATION, entry.getValue().lastConversation);
             list.add(value);
         }
         tag.put(TAG_RELATIONSHIPS, list);
@@ -284,5 +294,6 @@ public final class CitizenRelationshipManager
         private int encounters;
         private long lastInteraction;
         private long lastEncounter;
+        private long lastConversation;
     }
 }
