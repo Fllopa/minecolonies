@@ -33,11 +33,6 @@ import static com.minecolonies.core.entity.ai.minimal.EntityAICitizenWander.Wand
 public class EntityAICitizenWander implements IStateAI
 {
     /**
-     * Chance to enter the leisure state.
-     */
-    private static final int LEISURE_CHANCE = 5;
-
-    /**
      * The different types of AIStates related to wandering.
      */
     public enum WanderState implements IState
@@ -264,7 +259,7 @@ public class EntityAICitizenWander implements IStateAI
         }
 
         final int randomBit = citizen.getRandom().nextInt(100);
-        final int personalityLeisureChance = 2 + citizen.getCitizenData().getPersonality().getPlayfulness() / 20;
+        final int personalityLeisureChance = 3 + citizen.getCitizenData().getPersonality().getPlayfulness() / 25;
         if (randomBit < personalityLeisureChance)
         {
             leisureSite = citizen.getCitizenColonyHandler().getColonyOrRegister().getServerBuildingManager().getRandomLeisureSite();
