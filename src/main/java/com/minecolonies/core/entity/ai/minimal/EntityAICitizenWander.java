@@ -40,6 +40,7 @@ public class EntityAICitizenWander implements IStateAI
     {
         GO_TO_LEISURE_SITE,
         WANDER_AT_LEISURE_SITE,
+        CONVERSING,
         READ_A_BOOK
     }
 
@@ -80,7 +81,10 @@ public class EntityAICitizenWander implements IStateAI
 
         citizen.getCitizenAI().addTransition(new TickingTransition<>(CitizenAIState.IDLE, () -> true, this::decide, 100));
         citizen.getCitizenAI().addTransition(new TickingTransition<>(GO_TO_LEISURE_SITE, () -> true, this::goToLeisureSite, 20));
+        citizen.getCitizenAI().addTransition(new TickingTransition<>(WANDER_AT_LEISURE_SITE,
+          () -> hasActiveConversation(), () -> CONVERSING, 30));
         citizen.getCitizenAI().addTransition(new TickingTransition<>(WANDER_AT_LEISURE_SITE, () -> true, this::wanderAtLeisureSite, 20));
+        citizen.getCitizenAI().addTransition(new TickingTransition<>(CONVERSING, () -> true, this::converse, 20));
         citizen.getCitizenAI().addTransition(new TickingTransition<>(READ_A_BOOK, () -> true, this::readABook, 20));
     }
 
@@ -283,7 +287,63 @@ public class EntityAICitizenWander implements IStateAI
         nearby.sort(Comparator.comparingDouble(citizen::distanceToSqr));
         final EntityCitizen other = nearby.get(0);
         final CitizenManager manager = (CitizenManager) citizen.getCitizenData().getColony().getCitizenManager();
-        manager.getRelationshipManager().recordEncounter(citizen.getCitizenData(), other.getCitizenData(), citizen.level().getGameTime());
+        final long worldTime = citizen.level().getGameTime();
+        manager.getRelationshipManager().recordEncounter(citizen.getCitizenData(), other.getCitizenData(), worldTime);
+
+        if (other.getCitizenAI().getState() == WANDER_AT_LEISURE_SITE
+              && citizen.distanceToSqr(other) <= 16.0
+              && citizen.getCitizenData().getColony() == other.getCitizenData().getColony())
+        {
+            manager.getRelationshipManager().startConversation(citizen.getCitizenData().getId(),
+              other.getCitizenData().getId(), worldTime, 100L);
+        }
+    }
+
+    private boolean hasActiveConversation()
+    {
+        final CitizenManager manager = (CitizenManager) citizen.getCitizenData().getColony().getCitizenManager();
+        for (final EntityCitizen other : citizen.level().getEntitiesOfClass(EntityCitizen.class,
+          citizen.getBoundingBox().inflate(5.0), candidate -> candidate != citizen && candidate.isAlive()
+            && candidate.getCitizenData() != null
+            && candidate.getCitizenData().getColony() == citizen.getCitizenData().getColony()))
+        {
+            if (manager.getRelationshipManager().hasConversation(citizen.getCitizenData().getId(), other.getCitizenData().getId()))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Both participants stop their leisure movement, face one another and
+     * remain together for the session duration. Relationship progress is
+     * awarded once when the shared session completes.
+     */
+    private IState converse()
+    {
+        final CitizenManager manager = (CitizenManager) citizen.getCitizenData().getColony().getCitizenManager();
+        for (final EntityCitizen other : citizen.level().getEntitiesOfClass(EntityCitizen.class,
+          citizen.getBoundingBox().inflate(5.0), candidate -> candidate != citizen && candidate.isAlive()
+            && candidate.getCitizenData() != null
+            && candidate.getCitizenData().getColony() == citizen.getCitizenData().getColony()
+            && manager.getRelationshipManager().hasConversation(citizen.getCitizenData().getId(), candidate.getCitizenData().getId())))
+        {
+            if (citizen.distanceToSqr(other) > 25.0)
+            {
+                manager.getRelationshipManager().cancelConversation(citizen.getCitizenData().getId(), other.getCitizenData().getId());
+                return CitizenAIState.IDLE;
+            }
+
+            citizen.getNavigation().stop();
+            other.getNavigation().stop();
+            citizen.lookAt(other, 30.0F, 30.0F);
+            other.lookAt(citizen, 30.0F, 30.0F);
+            manager.getRelationshipManager().completeConversation(citizen.getCitizenData(), other.getCitizenData(), citizen.level().getGameTime());
+            return CONVERSING;
+        }
+
+        return CitizenAIState.IDLE;
     }
 
     private IState decide()
