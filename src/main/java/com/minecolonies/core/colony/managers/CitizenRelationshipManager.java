@@ -125,7 +125,7 @@ public final class CitizenRelationshipManager
         }
 
         final long pairKey = key(firstId, secondId);
-        if (conversations.containsKey(pairKey))
+        if (conversations.containsKey(pairKey) || dates.containsKey(pairKey))
         {
             return false;
         }
@@ -194,6 +194,13 @@ public final class CitizenRelationshipManager
     public void cancelDate(final int firstId, final int secondId)
     {
         dates.remove(key(firstId, secondId));
+    }
+
+    /** Removes abandoned sessions after a participant unloads or leaves the area. */
+    public void expireSessions(final long worldTime)
+    {
+        conversations.entrySet().removeIf(entry -> worldTime > entry.getValue().endTime + 1200L);
+        dates.entrySet().removeIf(entry -> worldTime > entry.getValue().endTime + 1200L);
     }
 
     /**
