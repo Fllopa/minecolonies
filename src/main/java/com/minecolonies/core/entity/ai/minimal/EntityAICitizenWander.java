@@ -7,6 +7,7 @@ import com.minecolonies.api.entity.ai.statemachine.states.IState;
 import com.minecolonies.api.entity.ai.statemachine.tickratestatemachine.TickingTransition;
 import com.minecolonies.api.util.MathUtils;
 import com.minecolonies.core.colony.managers.CitizenManager;
+import com.minecolonies.core.colony.eventhooks.citizenEvents.CitizenSocialEvent;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingLibrary;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingUniversity;
 import com.minecolonies.core.colony.jobs.AbstractJobGuard;
@@ -408,7 +409,14 @@ public class EntityAICitizenWander implements IStateAI
             relative.getNavigation().stop();
             citizen.lookAt(relative, 30.0F, 30.0F);
             relative.lookAt(citizen, 30.0F, 30.0F);
-            manager.getRelationshipManager().completeFamilyActivity(citizen.getCitizenData(), relative.getCitizenData(), citizen.level().getGameTime());
+            final boolean completed = manager.getRelationshipManager().completeFamilyActivity(
+              citizen.getCitizenData(), relative.getCitizenData(), citizen.level().getGameTime());
+            final int familyActivityCount = manager.getRelationshipManager().getFamilyActivityCount(
+              citizen.getCitizenData().getId(), relative.getCitizenData().getId());
+            if (completed && (familyActivityCount == 1 || familyActivityCount % 5 == 0))
+            {
+                recordSocialMilestone(relative, "Family time");
+            }
             return FAMILY_ACTIVITY;
         }
         return CitizenAIState.IDLE;
@@ -467,10 +475,26 @@ public class EntityAICitizenWander implements IStateAI
             other.getNavigation().stop();
             citizen.lookAt(other, 30.0F, 30.0F);
             other.lookAt(citizen, 30.0F, 30.0F);
-            manager.getRelationshipManager().completeDate(citizen.getCitizenData(), other.getCitizenData(), citizen.level().getGameTime());
+            final boolean wasDating = manager.getRelationshipManager().areDating(
+              citizen.getCitizenData().getId(), other.getCitizenData().getId());
+            final boolean completed = manager.getRelationshipManager().completeDate(
+              citizen.getCitizenData(), other.getCitizenData(), citizen.level().getGameTime());
+            if (completed && !wasDating && manager.getRelationshipManager().areDating(
+                  citizen.getCitizenData().getId(), other.getCitizenData().getId()))
+            {
+                recordSocialMilestone(other, "Started dating");
+            }
             return DATING;
         }
         return CitizenAIState.IDLE;
+    }
+
+    private void recordSocialMilestone(final EntityCitizen other, final String label)
+    {
+        final BlockPos eventPos = citizen.getCitizenData().getHomePosition() == null
+          ? citizen.blockPosition() : citizen.getCitizenData().getHomePosition();
+        citizen.getCitizenData().getColony().getEventDescriptionManager().addEventDescription(
+          new CitizenSocialEvent(eventPos, citizen.getCitizenData().getName(), label, other.getCitizenData().getName()));
     }
 
     private IState converse()
