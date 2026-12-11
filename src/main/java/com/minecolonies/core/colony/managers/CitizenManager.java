@@ -636,6 +636,7 @@ public class CitizenManager implements ICitizenManager
     @Override
     public void onColonyTick(final IColony colony)
     {
+        relationshipManager.expireSessions(colony.getWorld().getGameTime());
         recordWorkEncounters();
 
         if (colony.getServerBuildingManager().hasTownHall() && (citizenRespawnTimer -= 500) < 0)
