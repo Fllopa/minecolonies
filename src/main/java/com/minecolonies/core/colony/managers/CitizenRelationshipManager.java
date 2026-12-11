@@ -27,6 +27,7 @@ public final class CitizenRelationshipManager
     private static final String TAG_LAST_INTERACTION = "LastInteraction";
     private static final String TAG_LAST_ENCOUNTER = "LastEncounter";
     private static final String TAG_LAST_CONVERSATION = "LastConversation";
+    private static final String TAG_DATING = "Dating";
 
     private static final long ENCOUNTER_COOLDOWN_TICKS = 1200L;
 
@@ -82,7 +83,34 @@ public final class CitizenRelationshipManager
         relationship.interactions++;
         relationship.lastInteraction = worldTime;
         relationship.lastConversation = worldTime;
+
+        // Romantic development is gated behind repeated real conversations,
+        // established friendship, adult age and reciprocal compatibility.
+        if (!first.isChild() && !second.isChild()
+              && first.getPartner() == null && second.getPartner() == null
+              && relationship.interactions >= 6 && relationship.friendship >= 15
+              && compatibility >= 70
+              && hasReciprocalRomanticTraits(first, second))
+        {
+            relationship.romance = increase(relationship.romance, 1);
+            if (relationship.romance >= 3)
+            {
+                relationship.dating = true;
+            }
+        }
         dirtyCallback.run();
+    }
+
+    private boolean hasReciprocalRomanticTraits(final ICitizenData first, final ICitizenData second)
+    {
+        if (!(first instanceof CitizenData firstData) || !(second instanceof CitizenData secondData))
+        {
+            return false;
+        }
+        return firstData.getPersonality().getSociability() >= 35
+          && firstData.getPersonality().getEmpathy() >= 35
+          && secondData.getPersonality().getSociability() >= 35
+          && secondData.getPersonality().getEmpathy() >= 35;
     }
 
     /**
@@ -200,6 +228,18 @@ public final class CitizenRelationshipManager
         return relationship == null ? 0 : relationship.romance;
     }
 
+    public boolean hasMutualRomanticInterest(final int firstId, final int secondId)
+    {
+        final Relationship relationship = relationships.get(key(firstId, secondId));
+        return relationship != null && relationship.romance > 0;
+    }
+
+    public boolean areDating(final int firstId, final int secondId)
+    {
+        final Relationship relationship = relationships.get(key(firstId, secondId));
+        return relationship != null && relationship.dating;
+    }
+
     public int getInteractionCount(final int firstId, final int secondId)
     {
         final Relationship relationship = relationships.get(key(firstId, secondId));
@@ -243,6 +283,7 @@ public final class CitizenRelationshipManager
             relationship.lastInteraction = Math.max(0L, entry.getLong(TAG_LAST_INTERACTION));
             relationship.lastEncounter = Math.max(0L, entry.getLong(TAG_LAST_ENCOUNTER));
             relationship.lastConversation = Math.max(0L, entry.getLong(TAG_LAST_CONVERSATION));
+            relationship.dating = entry.getBoolean(TAG_DATING);
             relationships.put(key(first, second), relationship);
         }
     }
@@ -263,6 +304,7 @@ public final class CitizenRelationshipManager
             value.putLong(TAG_LAST_INTERACTION, entry.getValue().lastInteraction);
             value.putLong(TAG_LAST_ENCOUNTER, entry.getValue().lastEncounter);
             value.putLong(TAG_LAST_CONVERSATION, entry.getValue().lastConversation);
+            value.putBoolean(TAG_DATING, entry.getValue().dating);
             list.add(value);
         }
         tag.put(TAG_RELATIONSHIPS, list);
@@ -320,5 +362,6 @@ public final class CitizenRelationshipManager
         private long lastInteraction;
         private long lastEncounter;
         private long lastConversation;
+        private boolean dating;
     }
 }
