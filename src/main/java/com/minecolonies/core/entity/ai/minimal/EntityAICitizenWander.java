@@ -303,8 +303,13 @@ public class EntityAICitizenWander implements IStateAI
             manager.getRelationshipManager().recordEncounter(citizen.getCitizenData(), other.getCitizenData(), worldTime);
             if (other.getCitizenAI().getState() == WANDER_AT_LEISURE_SITE && citizen.distanceToSqr(other) <= 16.0)
             {
+                final int friendship = manager.getRelationshipManager().getFriendship(
+                  citizen.getCitizenData().getId(), other.getCitizenData().getId());
+                // Established friends spend longer together than citizens who are
+                // only beginning to get acquainted.
+                final long sharedTime = 100L + Math.min(500L, friendship * 5L);
                 if (manager.getRelationshipManager().startConversation(citizen.getCitizenData().getId(),
-                      other.getCitizenData().getId(), worldTime, 100L))
+                      other.getCitizenData().getId(), worldTime, sharedTime))
                 {
                     break;
                 }
