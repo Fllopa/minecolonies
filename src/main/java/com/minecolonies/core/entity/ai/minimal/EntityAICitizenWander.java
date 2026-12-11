@@ -326,6 +326,13 @@ public class EntityAICitizenWander implements IStateAI
             && other.getCitizenData() != null
             && other.getCitizenData().isChild() == citizen.getCitizenData().isChild()
             && other.getCitizenColonyHandler().getColonyId() == citizen.getCitizenColonyHandler().getColonyId());
+        if (nearby.size() >= 2 && manager.getRelationshipManager().tryMarkCommunityGathering(citizen.level().getGameTime()))
+        {
+            final BlockPos eventPos = leisureSite == null ? citizen.blockPosition() : leisureSite;
+            citizen.getCitizenData().getColony().getEventDescriptionManager().addEventDescription(
+              new CitizenSocialEvent(eventPos, citizen.getCitizenData().getName(), "Community gathering",
+                (nearby.size() + 1) + " participants"));
+        }
         if (nearby.isEmpty())
         {
             return;
