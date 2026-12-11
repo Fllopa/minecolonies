@@ -294,7 +294,8 @@ public class EntityAICitizenWander implements IStateAI
         }
 
         final int randomBit = citizen.getRandom().nextInt(100);
-        final int personalityLeisureChance = 3 + citizen.getCitizenData().getPersonality().getPlayfulness() / 25;
+        final int personalityLeisureChance = 1 + (citizen.getCitizenData().getPersonality().getPlayfulness()
+          + citizen.getCitizenData().getPersonality().getSociability()) / 25;
         if (randomBit < personalityLeisureChance)
         {
             leisureSite = citizen.getCitizenColonyHandler().getColonyOrRegister().getServerBuildingManager().getRandomLeisureSite();
