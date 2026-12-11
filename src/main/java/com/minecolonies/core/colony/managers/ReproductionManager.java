@@ -82,8 +82,9 @@ public class ReproductionManager implements IReproductionManager
     }
 
     /**
-     * Try to spawn a new citizen as child. Mom / dad entities are required and chosen randomly in this hut. Childs inherit stats from their parents, avergaged +-2 Childs get
-     * assigned to a free housing slot in the colony to be raised there, if the house has an adult living there the child takes its name and gets raised by it.
+     * Try to spawn a new citizen as child. Only an adult, unrelated couple that has reached the dating
+     * state in the social relationship system can become parents. Children inherit averaged parent stats
+     * and are assigned to a free housing slot in the colony.
      */
     public void trySpawnChild()
     {
