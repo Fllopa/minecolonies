@@ -105,7 +105,7 @@ public class CitizenManager implements ICitizenManager
     private Random random = new Random();
 
     /** Colony-wide relationships, stored once per citizen pair. */
-    private final CitizenRelationshipManager relationshipManager = new CitizenRelationshipManager();
+    private final CitizenRelationshipManager relationshipManager;
 
     /**
      * Whether all citizens excluding guards are sleeping
@@ -120,6 +120,7 @@ public class CitizenManager implements ICitizenManager
     public CitizenManager(final Colony colony)
     {
         this.colony = colony;
+        this.relationshipManager = new CitizenRelationshipManager(this::markDirty);
     }
 
     @Override
